@@ -2,8 +2,6 @@
 
 Landing page chúc mừng năm mới (Tết Nguyên Đán) — HTML/CSS/JavaScript thuần (không framework), có thêm một lớp API nhẹ (Vercel Serverless Functions + Turso) để ghi log truy cập và dashboard xem log. Trang có thể tự deploy tĩnh 100%, phần API là optional (chỉ cần cho log/dashboard).
 
-**Demo:** https://happy-new-year-2027-iota.vercel.app/
-
 ## ✨ Tính năng
 
 ### Trải nghiệm chính
