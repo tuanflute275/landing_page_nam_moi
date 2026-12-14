@@ -1,18 +1,14 @@
 (function () {
   "use strict";
 
-  function escapeHtml(str) {
-    return str.replace(/[&<>"']/g, function (ch) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
-    });
-  }
-
   var params = new URLSearchParams(window.location.search);
   var rawName = params.get("to");
 
   if (rawName && typeof arrayList !== "undefined") {
-    var name = escapeHtml(rawName.trim().slice(0, 40));
+    // Lời chúc được dựng bằng textContent nên dùng tên gốc, không escape (tránh hiện "&amp;")
+    var name = rawName.trim().slice(0, 40);
     if (name) {
+      window.__greetName = name;
       var greeting =
         "Chúc mừng năm mới " + name + "!\n" +
         "Chúc bạn năm mới " + (window.__tetYear || 2027) + " an khang, thịnh vượng và vạn sự như ý.";
