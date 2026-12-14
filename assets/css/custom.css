@@ -1819,8 +1819,6 @@
   position: fixed;
   inset: 0;
   z-index: 999999;
-  background:
-    radial-gradient(ellipse at 50% 28%, #86130f 0%, #470808 48%, #160303 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1834,6 +1832,130 @@
   visibility: hidden;
   pointer-events: none;
   transform: scale(1.06);
+}
+
+/* Hai cánh cổng: nền của splash chia đôi, bấm "Mở Thiệp" thì mở ra hai bên */
+.splash-doors {
+  position: absolute;
+  inset: 0;
+  perspective: 1600px;
+  pointer-events: none;
+}
+
+.splash-door {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.5%;
+  background: radial-gradient(ellipse at 50% 28%, #86130f 0%, #470808 48%, #160303 100%);
+  background-size: 198% 100%;
+  backface-visibility: hidden;
+  transition: transform 2.4s cubic-bezier(0.6, 0, 0.2, 1), filter 2.4s ease;
+}
+
+.splash-door--left {
+  left: 0;
+  background-position: 0 0;
+  transform-origin: 0 50%;
+}
+
+.splash-door--right {
+  right: 0;
+  background-position: 100% 0;
+  transform-origin: 100% 50%;
+}
+
+/* Viền vàng + nửa huy hiệu tròn ở mép trong mỗi cánh, chỉ hiện khi bắt đầu mở */
+.splash-door::before,
+.splash-door::after {
+  content: "";
+  position: absolute;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.splash-door::before {
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: linear-gradient(180deg, transparent, #ffd76a 20%, #fff4c2 50%, #ffd76a 80%, transparent);
+  box-shadow: 0 0 18px rgba(255, 215, 106, 0.8);
+}
+
+.splash-door::after {
+  top: 50%;
+  width: 70px;
+  height: 140px;
+  margin-top: -70px;
+  border: 3px solid #ffd76a;
+  background: radial-gradient(circle at 100% 50%, #b3261e 0%, #6e0a0a 70%);
+  box-shadow: 0 0 24px rgba(255, 200, 80, 0.55);
+}
+
+.splash-door--left::before { right: 0; }
+.splash-door--right::before { left: 0; }
+.splash-door--left::after { right: 0; border-right: 0; border-radius: 140px 0 0 140px; }
+.splash-door--right::after {
+  left: 0;
+  border-left: 0;
+  border-radius: 0 140px 140px 0;
+  background: radial-gradient(circle at 0% 50%, #b3261e 0%, #6e0a0a 70%);
+}
+
+/* Tia sáng vàng xuyên qua khe giữa hai cánh */
+.splash-seam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 4px;
+  margin-left: -2px;
+  background: linear-gradient(180deg, transparent, #fff4c2 30%, #fff 50%, #fff4c2 70%, transparent);
+  box-shadow: 0 0 40px 14px rgba(255, 215, 106, 0.75), 0 0 120px 40px rgba(255, 170, 60, 0.4);
+  opacity: 0;
+  transform: scaleY(0);
+  pointer-events: none;
+}
+
+#splash-screen.splash-opening .splash-wrap,
+#splash-screen.splash-opening .splash-branch,
+#splash-screen.splash-opening .splash-particles,
+#splash-screen.splash-opening .splash-mandala,
+#splash-screen.splash-opening .splash-ring,
+#splash-screen.splash-opening .splash-glow {
+  opacity: 0 !important;
+  transform: scale(0.9);
+  transition: opacity 0.8s ease, transform 0.8s ease;
+  pointer-events: none;
+}
+
+#splash-screen.splash-opening .splash-door::before,
+#splash-screen.splash-opening .splash-door::after {
+  opacity: 1;
+}
+
+#splash-screen.splash-opening .splash-seam {
+  animation: splashSeam 3s ease-out 0.6s forwards;
+}
+
+@keyframes splashSeam {
+  0% { opacity: 0; transform: scaleY(0); }
+  20% { opacity: 1; transform: scaleY(1); }
+  32% { opacity: 1; transform: scaleY(1) scaleX(1.6); }
+  100% { opacity: 0; transform: scaleY(1) scaleX(40); }
+}
+
+#splash-screen.splash-opening .splash-door {
+  transition-delay: 1.4s;
+  filter: brightness(0.7);
+}
+
+#splash-screen.splash-opening .splash-door--left {
+  transform: rotateY(105deg);
+}
+
+#splash-screen.splash-opening .splash-door--right {
+  transform: rotateY(-105deg);
 }
 
 .splash-glow {

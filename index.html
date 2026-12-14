@@ -45,6 +45,11 @@
 <body>
   <!-- Splash Screen -->
   <div id="splash-screen">
+    <div class="splash-doors">
+      <div class="splash-door splash-door--left"></div>
+      <div class="splash-door splash-door--right"></div>
+    </div>
+    <div class="splash-seam"></div>
     <div class="splash-glow"></div>
     <div class="splash-mandala"></div>
     <div class="splash-ring"></div>
@@ -472,7 +477,22 @@
               var br = splashBtn.getBoundingClientRect();
               window.splashBurst(br.left + br.width / 2, br.top + br.height / 2);
             }
-            splashEl.classList.add("splash-hide");
+            if (window.haptic) window.haptic([30, 60, 40]);
+            var reduceMotion = window.matchMedia &&
+              window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            if (reduceMotion) {
+              splashEl.classList.add("splash-hide");
+              return;
+            }
+            // Mở cổng: nội dung mờ đi, tia sáng xuyên khe giữa, hai cánh mở ra hai bên
+            splashBtn.disabled = true;
+            splashEl.classList.add("splash-opening");
+            setTimeout(function () {
+              if (window.SFX) window.SFX.play("success");
+            }, 1400);
+            setTimeout(function () {
+              splashEl.classList.add("splash-hide");
+            }, 3700);
           });
         }
       })();
