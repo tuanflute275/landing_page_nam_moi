@@ -10,7 +10,8 @@
   function showBanner() {
     var banner = document.createElement("div");
     banner.id = "newyear-banner";
-    banner.innerHTML = "<span>🎉 CHÚC MỪNG NĂM MỚI 2027 🎉</span>";
+    banner.innerHTML =
+      "<span>🎉 CHÚC MỪNG NĂM MỚI " + (window.__tetYear || new Date().getFullYear()) + " 🎉</span>";
     document.body.appendChild(banner);
     requestAnimationFrame(function () {
       banner.classList.add("show");

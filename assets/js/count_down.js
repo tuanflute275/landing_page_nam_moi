@@ -4,30 +4,38 @@
     range: function (e, t) {
       return Math.floor(Math.random() * (t - e + 1) + e);
     },
-    get period() {
-      let tetDate, tetYear;
-      if (typeof Lunar !== 'undefined') {
-        try {
-          let now = new Date();
-          let yr = now.getFullYear();
-          let lunarTet = Lunar.fromYmd(yr, 1, 1);
-          let solarTet = lunarTet.getSolar();
-          tetDate = new Date(solarTet.getYear(), solarTet.getMonth() - 1, solarTet.getDay());
-          if (now > new Date(tetDate.getTime() + 14 * 86400000)) {
-            lunarTet = Lunar.fromYmd(yr + 1, 1, 1);
-            solarTet = lunarTet.getSolar();
-            tetDate = new Date(solarTet.getYear(), solarTet.getMonth() - 1, solarTet.getDay());
-          }
-          tetYear = tetDate.getFullYear();
-        } catch (err) {
-          tetDate = new Date(2027, 1, 6);
-          tetYear = 2027;
+    tetInfo: function () {
+      // ?demo=giaothua: giả lập còn 30 giây nữa là giao thừa để xem thử hiệu ứng
+      if (/[?&]demo=giaothua/.test(location.search)) {
+        if (!e._demo) {
+          e._demo = { t: Date.now() + 30000, year: new Date().getFullYear() + 1 };
         }
-      } else {
-        tetDate = new Date(2027, 1, 6);
-        tetYear = 2027;
+        return e._demo;
       }
-      let t = tetDate.getTime();
+      let today = new Date().toDateString();
+      if (e._tet && e._tet.day === today) return e._tet;
+      let tetDate;
+      try {
+        let now = new Date();
+        let yr = now.getFullYear();
+        let solar = Lunar.fromYmd(yr, 1, 1).getSolar();
+        tetDate = new Date(solar.getYear(), solar.getMonth() - 1, solar.getDay());
+        if (now > new Date(tetDate.getTime() + 14 * 86400000)) {
+          solar = Lunar.fromYmd(yr + 1, 1, 1).getSolar();
+          tetDate = new Date(solar.getYear(), solar.getMonth() - 1, solar.getDay());
+        }
+      } catch (err) {
+        tetDate = new Date(2027, 1, 6);
+      }
+      e._tet = { day: today, t: tetDate.getTime(), year: tetDate.getFullYear() };
+      return e._tet;
+    },
+    get period() {
+      let info = e.tetInfo(),
+        t = info.t,
+        tetYear = info.year;
+      window.__tetTarget = t;
+      window.__tetYear = tetYear;
       n = new Date(),
         r = Math.floor((t - n) / 1e3),
         o = Math.floor(r / 60),
@@ -187,13 +195,10 @@
     },
     checkArrival: function () {
       if (window.__newYearArrived) return;
-      let p = e.period;
-      0 === p.days &&
-        0 === p.hours &&
-        0 === p.minutes &&
-        0 === p.seconds &&
-        ((window.__newYearArrived = !0),
-        document.dispatchEvent(new CustomEvent("newyear:arrived")));
+      if (Date.now() >= e.tetInfo().t) {
+        window.__newYearArrived = !0;
+        document.dispatchEvent(new CustomEvent("newyear:arrived"));
+      }
     },
   };
   e.animate();

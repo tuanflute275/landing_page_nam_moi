@@ -36,11 +36,15 @@ const SKIP_TOP_LEVEL = new Set([
 const OBFUSCATE_JS = new Set([
   "avatar-crop.js",
   "banhchung.js",
+  "card-gen.js",
+  "caudoi.js",
   "celebrate.js",
   "count_down.js",
   "custom.js",
   "dashboard.js",
+  "micro.js",
   "minigame.js",
+  "now-playing.js",
   "personalize.js",
   "playlist.js",
   "script.js",
@@ -49,6 +53,7 @@ const OBFUSCATE_JS = new Set([
   "share.js",
   "snowflake.js",
   "tracker.js",
+  "wow.js",
   "xin-xam.js",
 ]);
 

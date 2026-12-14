@@ -2814,6 +2814,83 @@
 }
 
 /* ============================================
+   GIAO THỪA — đếm ngược 10 giây cuối + mưa lộc
+   ============================================ */
+#gt-countdown {
+  position: fixed;
+  inset: 0;
+  z-index: 250000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(40, 4, 4, 0.45) 0%, rgba(10, 1, 1, 0.78) 100%);
+  transition: opacity 0.5s ease;
+}
+
+#gt-countdown.gt-show {
+  opacity: 1;
+}
+
+.gt-label,
+.gt-sub {
+  font-family: 'Lora', serif;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: rgba(255, 220, 180, 0.85);
+  text-align: center;
+  padding: 0 16px;
+}
+
+.gt-label {
+  font-size: clamp(0.85rem, 3.4vw, 1.3rem);
+}
+
+.gt-sub {
+  font-size: clamp(0.75rem, 3vw, 1.05rem);
+  letter-spacing: 2px;
+}
+
+.gt-num {
+  font-family: 'Dancing Script', 'Lora', serif;
+  font-weight: 700;
+  font-size: clamp(8rem, 38vw, 16rem);
+  line-height: 1.05;
+  color: #ffd700;
+  text-shadow: 0 0 40px rgba(255, 215, 0, 0.6), 0 6px 24px rgba(0, 0, 0, 0.6);
+  animation: gtPulse 1s ease-out;
+}
+
+@keyframes gtPulse {
+  0% { transform: scale(2.2); opacity: 0; }
+  25% { transform: scale(0.95); opacity: 1; }
+  100% { transform: scale(1); opacity: 0.9; }
+}
+
+#loc-rain {
+  position: fixed;
+  inset: 0;
+  z-index: 249999;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.loc-piece {
+  position: absolute;
+  top: -40px;
+  will-change: transform;
+  animation: locFall linear forwards;
+}
+
+@keyframes locFall {
+  0% { transform: translate3d(0, -40px, 0) rotate(0deg); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate3d(var(--dx, 0px), 110vh, 0) rotate(var(--rot, 360deg)); opacity: 0.6; }
+}
+
+/* ============================================
    RIPPLE EFFECT
    ============================================ */
 .ripple-effect {
