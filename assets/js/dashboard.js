@@ -70,12 +70,16 @@ document.addEventListener("DOMContentLoaded", function () {
     { id: 1, name: "Hùng", message: "Vạn sự như ý 🎉", created_at: "2027-02-05 23:45:02" },
   ];
 
+  var bootView = document.getElementById("boot-view");
+
   function showLogin() {
+    bootView.classList.add("hidden");
     loginView.classList.remove("hidden");
     dashboardView.classList.add("hidden");
   }
 
   function showDashboard() {
+    bootView.classList.add("hidden");
     loginView.classList.add("hidden");
     dashboardView.classList.remove("hidden");
   }
