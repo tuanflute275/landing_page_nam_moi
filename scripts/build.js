@@ -52,6 +52,7 @@ const OBFUSCATE_JS = new Set([
   "sfx.js",
   "share.js",
   "snowflake.js",
+  "splash-fx.js",
   "tracker.js",
   "wow.js",
   "xin-xam.js",

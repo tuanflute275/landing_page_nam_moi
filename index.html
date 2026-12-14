@@ -46,18 +46,24 @@
   <!-- Splash Screen -->
   <div id="splash-screen">
     <div class="splash-glow"></div>
+    <div class="splash-mandala"></div>
+    <div class="splash-ring"></div>
+    <canvas id="splash-fx"></canvas>
     <div class="splash-particles" id="splash-particles"></div>
     <img class="splash-branch splash-branch--left" src="assets/img/den_long.png" alt="" />
     <img class="splash-branch splash-branch--right" src="assets/img/den_long.png" alt="" />
-    <div class="splash-card">
-      <div class="splash-kicker">Thiệp chúc xuân</div>
-      <div class="splash-orn"><span></span>✿<span></span></div>
-      <div class="splash-title">Chúc Mừng Năm Mới</div>
-      <div class="splash-subtitle">✨ Đinh Mùi — 2027 ✨</div>
-      <div class="splash-to" id="splash-to">Một lời chúc xuân gửi đến bạn</div>
-      <button type="button" class="splash-open-btn" id="splash-open-btn">🧧 Mở Thiệp</button>
-      <div class="splash-hint">♪ Bật âm thanh để nghe nhạc xuân</div>
-      <div class="splash-sign">TUANFLUTE</div>
+    <div class="splash-wrap">
+      <img class="splash-mascot" src="assets/img/dragon.png" alt="" />
+      <div class="splash-card">
+        <div class="splash-kicker">Thiệp chúc xuân</div>
+        <div class="splash-orn"><span></span>✿<span></span></div>
+        <div class="splash-title"><span class="t1">Chúc Mừng</span><span class="t2">Năm Mới</span></div>
+        <div class="splash-subtitle">✨ Đinh Mùi — 2027 ✨</div>
+        <div class="splash-to" id="splash-to">Một lời chúc xuân gửi đến bạn</div>
+        <button type="button" class="splash-open-btn" id="splash-open-btn">🧧 Mở Thiệp</button>
+        <div class="splash-hint">♪ Bật âm thanh để nghe nhạc xuân</div>
+        <div class="splash-sign">TUANFLUTE</div>
+      </div>
     </div>
   </div>
 
@@ -256,6 +262,7 @@
   <script src="assets/js/banhchung.js"></script>
   <script src="assets/js/playlist.js"></script>
   <script src="assets/js/fireworks.js"></script>
+  <script src="assets/js/splash-fx.js"></script>
   <script src="assets/js/celebrate.js"></script>
   <script src="assets/js/wow.js"></script>
   <script src="assets/js/snowflake.js"></script>
@@ -461,6 +468,10 @@
               hideMusicLoading();
             });
             if (window.SFX) window.SFX.play("coin");
+            if (window.splashBurst) {
+              var br = splashBtn.getBoundingClientRect();
+              window.splashBurst(br.left + br.width / 2, br.top + br.height / 2);
+            }
             splashEl.classList.add("splash-hide");
           });
         }
