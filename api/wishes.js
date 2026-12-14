@@ -7,6 +7,35 @@ const { verifySession } = require("./_auth");
 
 const LINK_RE = /(https?:\/\/|www\.|\.(com|net|org|vn|io|xyz|me|info)\b)/i;
 
+// Từ ngữ cấm. So khớp theo NGUYÊN TỪ và GIỮ DẤU, vì bỏ dấu tiếng Việt sẽ chặn nhầm
+// từ thường (đụ → "du" trùng "du xuân", cặc → "cac" trùng "các"). Chỉ các viết tắt
+// không có nghĩa khác mới được so khớp không dấu.
+const BANNED_WORDS = new Set([
+  "địt", "đụ", "lồn", "buồi", "cặc", "đéo", "đĩ", "đcm", "dcm", "đcmm", "dcmm", "đmm", "dmm",
+  "đm", "dm", "vcl", "vkl", "vcc", "clgt", "cmm", "đjt", "djt", "loz", "lol",
+  "fuck", "fucking", "fucker", "shit", "bitch", "dick", "cunt", "asshole", "bastard",
+]);
+const BANNED_PHRASES = [
+  "óc chó", "chó chết", "súc vật", "mẹ mày", "bố mày", "con đĩ", "thằng chó", "đồ chó", "ngu như chó", "cút đi",
+];
+
+// Chuẩn hoá: chữ thường, gộp chữ lặp ("địttt" → "địt"), bỏ dấu chấm/gạch chen giữa chữ ("đ.ị.t")
+function normalizeForFilter(text) {
+  return text
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/(\p{L})[.\-_*~]+(?=\p{L})/gu, "$1")
+    .replace(/(\p{L})\1{2,}/gu, "$1");
+}
+
+function hasBannedWords(text) {
+  const norm = normalizeForFilter(text);
+  const words = norm.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (words.some((w) => BANNED_WORDS.has(w))) return true;
+  const spaced = " " + words.join(" ") + " ";
+  return BANNED_PHRASES.some((p) => spaced.includes(" " + p + " "));
+}
+
 function clean(value, max) {
   return String(value || "")
     .replace(/[\u0000-\u001f\u007f]/g, " ")
@@ -15,7 +44,7 @@ function clean(value, max) {
     .slice(0, max);
 }
 
-module.exports = async (req, res) => {
+const handler = async (req, res) => {
   try {
     if (req.method === "GET") {
       const rows = await listWishes(30);
@@ -51,6 +80,10 @@ module.exports = async (req, res) => {
       res.status(400).json({ error: "Thiếu tên hoặc lời chúc" });
       return;
     }
+    if (hasBannedWords(name) || hasBannedWords(message)) {
+      res.status(400).json({ error: "Lời chúc có từ ngữ chưa phù hợp, bạn sửa lại giúp nhé" });
+      return;
+    }
     if (LINK_RE.test(name) || LINK_RE.test(message)) {
       res.status(400).json({ error: "Lời chúc không được chứa đường link" });
       return;
@@ -69,3 +102,6 @@ module.exports = async (req, res) => {
     res.status(500).json({ error: "Internal error" });
   }
 };
+
+module.exports = handler;
+module.exports.hasBannedWords = hasBannedWords;

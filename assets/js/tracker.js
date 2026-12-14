@@ -6,6 +6,10 @@
 (function () {
   "use strict";
 
+  // Trình duyệt tự động (chụp ảnh deploy, bot quét web, công cụ test) thì không ghi log
+  var ua = navigator.userAgent || "";
+  if (navigator.webdriver || /headless|bot\b|bot\/|crawl|spider|lighthouse|pagespeed|prerender|vercel/i.test(ua)) return;
+
   function post(type, extra) {
     var payload = Object.assign(
       { type: type, path: location.pathname, referrer: document.referrer },
@@ -43,6 +47,14 @@
     "card-video-btn": "card_video",
     "open-wish-wall": "wishwall_open",
     "open-sky-lantern": "lantern_open",
+    "minigame-btn": "minigame_open",
+    "banhchung-btn": "banhchung_open",
+    "open-playlist-panel": "playlist_open",
+  };
+
+  // Cho các tính năng không có nút bấm (ví dụ lắc điện thoại) tự ghi sự kiện
+  window.trackEvent = function (event) {
+    post("interaction", { event: String(event).slice(0, 80) });
   };
   var SELECTOR = Object.keys(EVENT_MAP)
     .map(function (id) {

@@ -375,3 +375,351 @@ th {
   font-size: 0.82rem;
   color: rgba(255, 255, 255, 0.5);
 }
+
+/* ---- Biểu đồ lượt truy cập theo ngày ----
+   Nền thẻ #2e0b0b; màu cột #d28e05 đã kiểm (dải sáng, độ đậm màu, tương phản >= 3:1 trên nền này) */
+.chart-card {
+  position: relative;
+  margin: 18px 0 22px;
+  padding: 18px 20px 12px;
+  border-radius: 16px;
+  background: #2e0b0b;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  --viz-series: #d28e05;
+  --viz-series-hover: #e8a51c;
+  --viz-text: #efefef;
+  --viz-text-2: #a99a9a;
+  --viz-grid: rgba(255, 255, 255, 0.08);
+  --viz-axis: rgba(255, 255, 255, 0.24);
+}
+
+.chart-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.chart-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--viz-text);
+}
+
+.chart-sub {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: var(--viz-text-2);
+}
+
+.chart-toggle,
+.export-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.85);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.export-btn {
+  margin-left: auto;
+}
+
+.visits-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.visits-chart .grid {
+  stroke: var(--viz-grid);
+  stroke-width: 1;
+}
+
+.visits-chart .axis {
+  stroke: var(--viz-axis);
+  stroke-width: 1;
+}
+
+.visits-chart .tick {
+  fill: var(--viz-text-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.visits-chart .peak {
+  fill: var(--viz-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.visits-chart .col {
+  fill: var(--viz-series);
+}
+
+.visits-chart .hit {
+  fill: transparent;
+}
+
+.visits-chart .bar {
+  cursor: default;
+  outline: none;
+}
+
+.visits-chart .bar.on .col,
+.visits-chart .bar:focus .col {
+  fill: var(--viz-series-hover);
+}
+
+.visits-chart .bar:focus-visible .hit {
+  stroke: var(--viz-text-2);
+  stroke-width: 1;
+}
+
+.chart-tooltip {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #1a0505;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  font-size: 0.78rem;
+  color: var(--viz-text-2);
+}
+
+.chart-tooltip strong {
+  color: var(--viz-text);
+  font-size: 0.9rem;
+}
+
+.visits-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.visits-table th,
+.visits-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: left;
+}
+
+.visits-table td:last-child,
+.visits-table th:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Chọn và xoá log ---- */
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: -4px 0 12px;
+}
+
+.bulk-info {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.6);
+  margin-right: auto;
+}
+
+.danger-btn {
+  background: rgba(255, 90, 90, 0.08);
+  border: 1px solid rgba(255, 110, 110, 0.45);
+  color: #ff9a9a;
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.danger-btn:hover:not(:disabled) {
+  background: rgba(255, 90, 90, 0.18);
+}
+
+.danger-btn--solid {
+  background: #b3261e;
+  border-color: #d9443b;
+  color: #fff;
+}
+
+.danger-btn--solid:hover:not(:disabled) {
+  background: #c62f26;
+}
+
+.danger-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.col-check {
+  width: 36px;
+  text-align: center;
+}
+
+.col-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: #d4762a;
+  cursor: pointer;
+}
+
+tr.row-selected td {
+  background: rgba(255, 180, 100, 0.08);
+}
+
+/* ---- Bộ lọc thời gian + không tính lượt của tôi ---- */
+.range-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 4px 0 16px;
+}
+
+.range-btns {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.range-btn {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.range-btn.active {
+  background: rgba(255, 180, 100, 0.2);
+  color: #ffb464;
+  font-weight: 600;
+}
+
+.exclude-me {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+}
+
+.exclude-me input {
+  accent-color: #d4762a;
+}
+
+.my-ip {
+  color: rgba(255, 255, 255, 0.45);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-cards.loading {
+  opacity: 0.5;
+  transition: opacity 0.2s;
+}
+
+/* ---- 4 bảng xếp hạng: tên · thanh tỉ lệ · số ---- */
+.breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+  margin: 0 0 22px;
+}
+
+.bd-card {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #2e0b0b;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.bd-card h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #efefef;
+}
+
+.bd-sub {
+  margin: 2px 0 12px;
+  font-size: 0.75rem;
+  color: #a99a9a;
+}
+
+.bd-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bd-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.82rem;
+}
+
+.bd-name {
+  color: #efefef;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bd-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.bd-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #d28e05;
+}
+
+.bd-val {
+  min-width: 2.5em;
+  text-align: right;
+  color: #efefef;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bd-list .bd-empty {
+  display: block;
+  color: #a99a9a;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 600px) {
+  .bd-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .bd-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

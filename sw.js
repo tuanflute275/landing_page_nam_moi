@@ -10,7 +10,7 @@
  * CŨ (cache-first) dù server đã có bản mới, vì sw.js không đổi thì trình
  * duyệt không kích hoạt bản Service Worker mới.
  */
-const CACHE_VERSION = "v15";
+const CACHE_VERSION = "v16";
 const CACHE_NAME = "happy-new-year-" + CACHE_VERSION;
 
 const PRECACHE_URLS = [
@@ -39,6 +39,7 @@ const PRECACHE_URLS = [
   "/assets/js/extras.js",
   "/assets/js/wishwall.js",
   "/assets/js/name-fireworks.js",
+  "/assets/js/shake.js",
   "/assets/js/micro.js",
   "/assets/js/caudoi.js",
   "/assets/js/now-playing.js",

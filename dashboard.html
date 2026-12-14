@@ -31,7 +31,42 @@
       <button id="logout-btn" class="logout-btn">Đăng xuất</button>
     </header>
 
+    <div class="range-bar">
+      <div class="range-btns" role="group" aria-label="Khoảng thời gian">
+        <button class="range-btn" data-range="1">Hôm nay</button>
+        <button class="range-btn active" data-range="7">7 ngày</button>
+        <button class="range-btn" data-range="30">30 ngày</button>
+      </div>
+      <label class="exclude-me">
+        <input type="checkbox" id="exclude-me" />
+        Không tính lượt của tôi <span id="my-ip" class="my-ip"></span>
+      </label>
+    </div>
+
     <div id="summary-cards" class="summary-cards"></div>
+
+    <section class="chart-card" aria-labelledby="chart-title">
+      <div class="chart-head">
+        <div>
+          <h2 id="chart-title">Người truy cập theo ngày</h2>
+          <p class="chart-sub">Số người khác nhau mỗi ngày (theo IP) · 30 ngày gần nhất · giờ Việt Nam</p>
+        </div>
+        <button id="chart-table-toggle" class="chart-toggle" aria-pressed="false">Xem dạng bảng</button>
+      </div>
+      <div id="visits-chart" class="visits-chart" role="img" aria-label="Biểu đồ lượt truy cập theo ngày"></div>
+      <div id="chart-tooltip" class="chart-tooltip" hidden></div>
+      <table id="visits-table" class="visits-table" hidden>
+        <thead><tr><th>Ngày</th><th>Lượt truy cập</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <div class="breakdown-grid">
+      <section class="bd-card"><h3>Tính năng được dùng</h3><p class="bd-sub">Số lượt bấm</p><ul id="bd-features" class="bd-list"></ul></section>
+      <section class="bd-card"><h3>Thiết bị</h3><p class="bd-sub">Số người</p><ul id="bd-devices" class="bd-list"></ul></section>
+      <section class="bd-card"><h3>Nguồn truy cập</h3><p class="bd-sub">Số lượt</p><ul id="bd-sources" class="bd-list"></ul></section>
+      <section class="bd-card"><h3>Người nhận mở thiệp</h3><p class="bd-sub">Số lần mở link riêng</p><ul id="bd-recipients" class="bd-list"></ul></section>
+    </div>
 
     <section class="wish-admin">
       <div class="wish-admin-head">
@@ -47,12 +82,20 @@
       <button class="filter-btn" data-type="visit">Lượt truy cập</button>
       <button class="filter-btn" data-type="personalize_open">Mở link riêng</button>
       <button class="filter-btn" data-type="interaction">Tương tác</button>
+      <button id="export-csv" class="export-btn">⬇ Xuất CSV</button>
+    </div>
+
+    <div class="bulk-bar">
+      <span id="bulk-info" class="bulk-info">Chưa chọn dòng nào</span>
+      <button id="delete-selected" class="danger-btn" disabled>Xoá đã chọn</button>
+      <button id="delete-all" class="danger-btn danger-btn--solid">Xoá tất cả</button>
     </div>
 
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
+            <th class="col-check"><input type="checkbox" id="select-all" aria-label="Chọn tất cả dòng trên trang này" /></th>
             <th>Thời gian</th>
             <th>Loại</th>
             <th>Sự kiện</th>
@@ -73,6 +116,7 @@
     </div>
   </div>
 
+  <script src="assets/js/dashboard-chart.js"></script>
   <script src="assets/js/dashboard.js"></script>
 </body>
 

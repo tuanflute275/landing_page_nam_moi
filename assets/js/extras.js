@@ -414,7 +414,25 @@
     });
   }
 
+  /* ---------- 10. Máy quay lia vào cảnh chính khi cổng mở ---------- */
+  function cameraIntro() {
+    if (reduceMotion) return;
+    var splash = document.getElementById("splash-screen");
+    var holder = document.querySelector(".holder");
+    if (!splash || !holder || splash.classList.contains("splash-hide")) return;
+    var obs = new MutationObserver(function () {
+      if (!splash.classList.contains("splash-opening")) return;
+      obs.disconnect();
+      holder.classList.add("cam-intro");
+      setTimeout(function () {
+        holder.classList.remove("cam-intro");
+      }, 4500);
+    });
+    obs.observe(splash, { attributes: true, attributeFilter: ["class"] });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
+    cameraIntro();
     sparkleTrail();
     setupAudio();
     replyButton();

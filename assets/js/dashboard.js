@@ -46,6 +46,17 @@ document.addEventListener("DOMContentLoaded", function () {
     ],
     uniquePersonalizedNames: 21,
     wishCount: 3,
+    visitsByDay: (function () {
+      // 30 ngày mẫu — chỉ dùng ở chế độ xem thử (mật khẩu "0"), không phải số liệu thật
+      var out = [];
+      var today = new Date();
+      for (var i = 29; i >= 0; i--) {
+        var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+        var key = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+        out.push({ day: key, count: Math.round(6 + 4 * Math.sin(i / 3) + (29 - i) * 0.9) });
+      }
+      return out;
+    })(),
     byEvent: [
       { event: "share_generate_link", count: 18 },
       { event: "reply_open", count: 6 },
@@ -80,49 +91,17 @@ document.addEventListener("DOMContentLoaded", function () {
     return s.replace("T", " ").replace("Z", "");
   }
 
-  function statCard(value, label) {
-    return '<div class="stat-card"><div class="stat-value">' + escapeHtml(value) + '</div><div class="stat-label">' + escapeHtml(label) + "</div></div>";
-  }
-
-  function renderSummary(summary) {
-    var counts = {};
-    (summary.byType || []).forEach(function (row) {
-      counts[row.type] = row.count;
-    });
-    var ev = {};
-    (summary.byEvent || []).forEach(function (row) {
-      ev[row.event] = row.count;
-    });
-    var extra =
-      statCard(ev.share_generate_link || 0, "Thiệp đã tạo") +
-      statCard(ev.reply_open || 0, "Lượt bấm Chúc lại") +
-      statCard(ev.secret_open || 0, "Lượt mở lì xì bí mật") +
-      statCard(summary.wishCount || 0, "Lời chúc trong sổ");
-    summaryEl.innerHTML =
-      '<div class="stat-card"><div class="stat-value">' +
-      (counts.visit || 0) +
-      '</div><div class="stat-label">Lượt truy cập</div></div>' +
-      '<div class="stat-card"><div class="stat-value">' +
-      (counts.personalize_open || 0) +
-      '</div><div class="stat-label">Mở link cá nhân hoá</div></div>' +
-      '<div class="stat-card"><div class="stat-value">' +
-      (counts.interaction || 0) +
-      '</div><div class="stat-label">Tương tác tính năng</div></div>' +
-      '<div class="stat-card"><div class="stat-value">' +
-      (summary.uniquePersonalizedNames || 0) +
-      '</div><div class="stat-label">Người nhận riêng biệt</div></div>' +
-      extra;
-  }
-
   function renderRows(rows) {
     if (!rows.length) {
-      tableBody.innerHTML = '<tr><td colspan="7" class="empty-row">Chưa có dữ liệu</td></tr>';
+      tableBody.innerHTML = '<tr><td colspan="8" class="empty-row">Chưa có dữ liệu</td></tr>';
+      updateBulk();
       return;
     }
     tableBody.innerHTML = rows
       .map(function (r) {
         return (
-          "<tr>" +
+          '<tr data-id="' + escapeHtml(r.id) + '">' +
+          '<td class="col-check"><input type="checkbox" class="row-check" value="' + escapeHtml(r.id) + '" aria-label="Chọn dòng này" /></td>' +
           "<td>" + escapeHtml(fmtDate(r.created_at)) + "</td>" +
           '<td><span class="type-badge type-' + escapeHtml(r.type) + '">' + escapeHtml(TYPE_LABELS[r.type] || r.type) + "</span></td>" +
           "<td>" + escapeHtml(r.event || "-") + "</td>" +
@@ -134,6 +113,7 @@ document.addEventListener("DOMContentLoaded", function () {
         );
       })
       .join("");
+    updateBulk();
   }
 
   // ---- Sổ lưu bút: xem và xoá lời chúc ----
@@ -214,9 +194,298 @@ document.addEventListener("DOMContentLoaded", function () {
 
   wishReload.addEventListener("click", loadWishes);
 
+  // ---- Thống kê chi tiết: có ai dùng thiệp không ----
+  var statsState = { range: 7, excludeMe: false };
+  try {
+    statsState.excludeMe = localStorage.getItem("dash-exclude-me") === "1";
+  } catch (e) {}
+  var excludeBox = document.getElementById("exclude-me");
+  var myIpEl = document.getElementById("my-ip");
+  excludeBox.checked = statsState.excludeMe;
+
+  var FEATURE_LABELS = {
+    share_open: "Mở panel tạo thiệp",
+    share_generate_link: "Tạo thiệp",
+    share_copy_link: "Copy link thiệp",
+    share_native: "Bấm Gửi ngay",
+    card_download: "Tải ảnh thiệp",
+    card_video: "Tải video thiệp",
+    reply_open: "Bấm Chúc lại",
+    secret_open: "Mở lì xì bí mật",
+    wishwall_open: "Mở sổ lưu bút",
+    lantern_open: "Thả đèn ước nguyện",
+    xin_xam_open: "Mở xin xăm",
+    xin_xam_draw: "Rút quẻ xăm",
+    minigame_open: "Chơi đập lợn",
+    banhchung_open: "Gói bánh chưng",
+    shake_loc: "Lắc hái lộc",
+    change_song: "Đổi nhạc",
+    playlist_open: "Mở danh sách phát",
+    toggle_lite_mode: "Bật/tắt chế độ nhẹ",
+  };
+
+  var MOCK_STATS = {
+    myIp: "203.0.113.99",
+    kpi: { visitors: 42, visits: 96, opens: 18, recipients: 11, cards: 14, replies: 5, secrets: 3, wishes: 7 },
+    features: [
+      { label: "share_generate_link", count: 14 }, { label: "xin_xam_open", count: 12 }, { label: "shake_loc", count: 9 },
+      { label: "reply_open", count: 5 }, { label: "wishwall_open", count: 4 }, { label: "secret_open", count: 3 },
+    ],
+    devices: [
+      { label: "Trong app Zalo", count: 17 }, { label: "iPhone / iPad", count: 10 }, { label: "Trong app Facebook / Messenger", count: 7 },
+      { label: "Máy tính Windows", count: 6 }, { label: "Điện thoại Android", count: 2 },
+    ],
+    sources: [
+      { label: "Mở trực tiếp (dán link, app chat)", count: 71 }, { label: "Facebook / Messenger", count: 15 },
+      { label: "Chuyển trang trong thiệp", count: 7 }, { label: "Google", count: 3 },
+    ],
+    recipients: [
+      { label: "Linh", count: 4 }, { label: "Mẹ", count: 3 }, { label: "Anh Tuấn", count: 2 }, { label: "Minh", count: 1 },
+    ],
+  };
+
+  function statTile(value, labelText, hint) {
+    var div = document.createElement("div");
+    div.className = "stat-card";
+    var v = document.createElement("div");
+    v.className = "stat-value";
+    v.textContent = Number(value || 0).toLocaleString("vi-VN");
+    var l = document.createElement("div");
+    l.className = "stat-label";
+    l.textContent = labelText;
+    div.appendChild(v);
+    div.appendChild(l);
+    if (hint) div.title = hint;
+    return div;
+  }
+
+  function renderKpis(k) {
+    summaryEl.textContent = "";
+    [
+      [k.visitors, "Người truy cập", "Số người khác nhau (theo IP)"],
+      [k.visits, "Lượt truy cập", "Tính cả người vào lại nhiều lần"],
+      [k.opens, "Lượt mở thiệp riêng", "Mở link có tên người nhận"],
+      [k.recipients, "Người nhận khác nhau", "Số tên người nhận đã mở thiệp"],
+      [k.cards, "Thiệp đã tạo", "Số lần bấm Tạo thiệp"],
+      [k.replies, "Lượt Chúc lại", "Người nhận bấm chúc lại người gửi"],
+      [k.secrets, "Lượt mở lì xì bí mật", ""],
+      [k.wishes, "Lời chúc mới", "Lời chúc để lại trong sổ lưu bút"],
+    ].forEach(function (t) {
+      summaryEl.appendChild(statTile(t[0], t[1], t[2]));
+    });
+  }
+
+  // Danh sách xếp hạng: tên · thanh tỉ lệ (một màu) · con số
+  function renderList(id, rows, labelMap, emptyText) {
+    var ul = document.getElementById(id);
+    ul.textContent = "";
+    if (!rows || !rows.length) {
+      var e = document.createElement("li");
+      e.className = "bd-empty";
+      e.textContent = emptyText;
+      ul.appendChild(e);
+      return;
+    }
+    var max = Math.max.apply(null, rows.map(function (r) { return Number(r.count) || 0; })) || 1;
+    rows.forEach(function (r) {
+      var li = document.createElement("li");
+      var name = document.createElement("span");
+      name.className = "bd-name";
+      name.textContent = (labelMap && labelMap[r.label]) || r.label;
+      var track = document.createElement("span");
+      track.className = "bd-track";
+      var fill = document.createElement("span");
+      fill.className = "bd-fill";
+      fill.style.width = Math.max(2, (Number(r.count) / max) * 100) + "%";
+      track.appendChild(fill);
+      var val = document.createElement("span");
+      val.className = "bd-val";
+      val.textContent = Number(r.count).toLocaleString("vi-VN");
+      li.appendChild(name);
+      li.appendChild(track);
+      li.appendChild(val);
+      ul.appendChild(li);
+    });
+  }
+
+  function renderStats(st) {
+    myIpEl.textContent = st.myIp ? "(" + st.myIp + ")" : "";
+    renderKpis(st.kpi || {});
+    if (window.DashboardChart) window.DashboardChart.render(st.daily || MOCK_SUMMARY.visitsByDay || []);
+    renderList("bd-features", st.features, FEATURE_LABELS, "Chưa có ai bấm tính năng nào trong khoảng này.");
+    renderList("bd-devices", st.devices, null, "Chưa có lượt truy cập.");
+    renderList("bd-sources", st.sources, null, "Chưa có lượt truy cập.");
+    renderList("bd-recipients", st.recipients, null, "Chưa có ai mở link thiệp riêng.");
+  }
+
+  function loadStats() {
+    if (state.previewMode) {
+      var mock = JSON.parse(JSON.stringify(MOCK_STATS));
+      mock.daily = MOCK_SUMMARY.visitsByDay;
+      renderStats(mock);
+      return;
+    }
+    summaryEl.classList.add("loading");
+    fetch("/api/stats?range=" + statsState.range + (statsState.excludeMe ? "&excludeMe=1" : ""), { credentials: "same-origin" })
+      .then(function (res) {
+        if (res.status === 401) {
+          showLogin();
+          return null;
+        }
+        return res.ok ? res.json() : null;
+      })
+      .then(function (st) {
+        if (st) renderStats(st);
+      })
+      .catch(function () {})
+      .then(function () {
+        summaryEl.classList.remove("loading");
+      });
+  }
+
+  document.querySelectorAll(".range-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll(".range-btn").forEach(function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      statsState.range = parseInt(btn.getAttribute("data-range"), 10);
+      loadStats();
+    });
+  });
+
+  excludeBox.addEventListener("change", function () {
+    statsState.excludeMe = excludeBox.checked;
+    try {
+      localStorage.setItem("dash-exclude-me", excludeBox.checked ? "1" : "0");
+    } catch (e) {}
+    loadStats();
+  });
+
+  // ---- Chọn và xoá log ----
+  var selectAll = document.getElementById("select-all");
+  var bulkInfo = document.getElementById("bulk-info");
+  var delSelectedBtn = document.getElementById("delete-selected");
+  var delAllBtn = document.getElementById("delete-all");
+
+  function checkedIds() {
+    return Array.prototype.slice
+      .call(tableBody.querySelectorAll(".row-check:checked"))
+      .map(function (c) { return parseInt(c.value, 10); });
+  }
+
+  function updateBulk() {
+    var boxes = tableBody.querySelectorAll(".row-check");
+    var n = checkedIds().length;
+    bulkInfo.textContent = n ? "Đã chọn " + n + " dòng" : "Chưa chọn dòng nào";
+    delSelectedBtn.disabled = !n;
+    delSelectedBtn.textContent = n ? "Xoá " + n + " dòng đã chọn" : "Xoá đã chọn";
+    selectAll.checked = boxes.length > 0 && n === boxes.length;
+    selectAll.indeterminate = n > 0 && n < boxes.length;
+    delAllBtn.textContent = state.type ? "Xoá tất cả log “" + (TYPE_LABELS[state.type] || state.type) + "”" : "Xoá tất cả log";
+  }
+
+  tableBody.addEventListener("change", function (e) {
+    if (e.target.classList.contains("row-check")) {
+      e.target.closest("tr").classList.toggle("row-selected", e.target.checked);
+      updateBulk();
+    }
+  });
+
+  selectAll.addEventListener("change", function () {
+    tableBody.querySelectorAll(".row-check").forEach(function (c) {
+      c.checked = selectAll.checked;
+      c.closest("tr").classList.toggle("row-selected", c.checked);
+    });
+    updateBulk();
+  });
+
+  function sendDelete(body) {
+    return fetch("/api/logs", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify(body),
+    }).then(function (res) {
+      if (res.status === 401) {
+        showLogin();
+        throw new Error("Phiên đăng nhập đã hết, đăng nhập lại nhé.");
+      }
+      return res.json().then(function (json) {
+        if (!res.ok) throw new Error(json.error || "Chưa xoá được");
+        return json;
+      });
+    });
+  }
+
+  function afterDelete(deleted) {
+    alert("Đã xoá " + deleted + " dòng log.");
+    loadLogs();
+  }
+
+  delSelectedBtn.addEventListener("click", function () {
+    var ids = checkedIds();
+    if (!ids.length) return;
+    if (!confirm("Xoá " + ids.length + " dòng log đã chọn? Không khôi phục lại được.")) return;
+    if (state.previewMode) {
+      MOCK_ROWS = MOCK_ROWS.filter(function (r) { return ids.indexOf(r.id) === -1; });
+      afterDelete(ids.length);
+      return;
+    }
+    delSelectedBtn.disabled = true;
+    sendDelete({ ids: ids })
+      .then(function (json) { afterDelete(json.deleted); })
+      .catch(function (err) { alert(err.message); updateBulk(); });
+  });
+
+  delAllBtn.addEventListener("click", function () {
+    var scope = state.type ? "toàn bộ log loại “" + (TYPE_LABELS[state.type] || state.type) + "”" : "TOÀN BỘ log";
+    var typed = prompt("Bạn sắp xoá " + scope + ". Không khôi phục lại được.\nGõ XOA để xác nhận:");
+    if (typed === null) return;
+    if (typed.trim().toUpperCase() !== "XOA") {
+      alert("Chưa xoá: bạn chưa gõ đúng chữ XOA.");
+      return;
+    }
+    if (state.previewMode) {
+      var before = MOCK_ROWS.length;
+      MOCK_ROWS = state.type ? MOCK_ROWS.filter(function (r) { return r.type !== state.type; }) : [];
+      afterDelete(before - MOCK_ROWS.length);
+      return;
+    }
+    delAllBtn.disabled = true;
+    sendDelete({ all: true, confirm: "XOA", type: state.type || undefined })
+      .then(function (json) { state.page = 1; afterDelete(json.deleted); })
+      .catch(function (err) { alert(err.message); })
+      .then(function () { delAllBtn.disabled = false; });
+  });
+
+  // ---- Xuất CSV theo bộ lọc đang chọn ----
+  function csvCell(v) {
+    var text = v == null ? "" : String(v);
+    if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+
+  document.getElementById("export-csv").addEventListener("click", function () {
+    if (!state.previewMode) {
+      // Trình duyệt tự gửi cookie đăng nhập; server trả file đính kèm
+      window.location.href = "/api/logs?format=csv" + (state.type ? "&type=" + encodeURIComponent(state.type) : "");
+      return;
+    }
+    var cols = ["id", "created_at", "type", "event", "name", "path", "ip", "user_agent"];
+    var rows = state.type ? MOCK_ROWS.filter(function (r) { return r.type === state.type; }) : MOCK_ROWS;
+    var csv = "\uFEFF" + [cols.join(",")].concat(rows.map(function (r) {
+      return cols.map(function (c) { return csvCell(r[c]); }).join(",");
+    })).join("\r\n");
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = "logs-mau.csv";
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  });
+
   function renderMockPage() {
     var rows = state.type ? MOCK_ROWS.filter(function (r) { return r.type === state.type; }) : MOCK_ROWS;
-    renderSummary(MOCK_SUMMARY);
+    loadStats();
     renderRows(rows);
     state.totalPages = 1;
     pageInfo.textContent = "Trang 1 / 1 (" + rows.length + " dòng mẫu)";
@@ -262,7 +531,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var firstLoad = dashboardView.classList.contains("hidden");
         showDashboard();
         if (firstLoad) loadWishes();
-        renderSummary(data.summary);
+        if (firstLoad) loadStats();
         renderRows(data.rows);
         state.totalPages = Math.max(1, Math.ceil(data.total / state.pageSize));
         pageInfo.textContent = "Trang " + state.page + " / " + state.totalPages + " (" + data.total + " dòng)";

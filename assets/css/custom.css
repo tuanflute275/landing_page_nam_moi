@@ -4529,12 +4529,12 @@ body.has-reply .secret-chip {
 
 /* Dải lời chúc chạy: hạ xuống dưới hoành phi đã to hơn */
 #wish-ticker {
-  top: 78px;
+  top: 58px;
 }
 
 @media (max-width: 480px) {
   #wish-ticker {
-    top: 58px;
+    top: 38px;
   }
 }
 
@@ -4882,6 +4882,113 @@ body.has-reply .secret-chip {
 
 @media (prefers-reduced-motion: reduce) {
   .centeredBox pre::before {
+    animation: none;
+  }
+}
+
+/* Chừa chỗ cho hoành phi: tiêu đề Welcome co theo cả chiều cao màn hình,
+   khối nội dung hạ xuống một chút để không đè lên câu đối trên cùng */
+.year {
+  font-size: clamp(1.8rem, min(11vw, 14vh), 6em) !important;
+}
+
+.year2 {
+  font-size: clamp(1.4rem, min(9vw, 11vh), 5rem) !important;
+}
+
+.caudoi-ornament {
+  display: none;
+}
+
+@media (min-width: 481px) {
+  .new-year {
+    top: calc(50% + 30px);
+  }
+}
+
+/* ============================================
+   MÁY QUAY LIA: cảnh chính phóng nhẹ rồi dịch về giữa trong lúc cổng mở
+   ============================================ */
+.holder.cam-intro {
+  transform-origin: 50% 40%;
+  animation: camPan 2.4s cubic-bezier(0.22, 1, 0.36, 1) 1.4s both;
+}
+
+@keyframes camPan {
+  from { transform: scale(1.12) translateY(-3%); }
+  to { transform: none; }
+}
+
+/* ============================================
+   LẮC ĐIỆN THOẠI HÁI LỘC
+   ============================================ */
+.shake-rain {
+  position: fixed;
+  inset: 0;
+  z-index: 249998;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+#loc-card {
+  position: fixed;
+  left: 50%;
+  top: 42%;
+  z-index: 250000;
+  width: min(300px, calc(100vw - 48px));
+  padding: 20px 20px 14px;
+  translate: -50% -50%;
+  border-radius: 18px;
+  border: 2px solid #e8b44a;
+  background: linear-gradient(180deg, #c81e16, #8b0000);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), inset 0 0 0 5px rgba(139, 0, 0, 1), inset 0 0 0 6px rgba(255, 215, 106, 0.45);
+  text-align: center;
+  cursor: pointer;
+  animation: locDrop 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+#loc-card.loc-card-out {
+  animation: locOut 0.4s ease forwards;
+}
+
+.loc-card-title {
+  font-family: 'Lora', serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: #ffe2a8;
+}
+
+.loc-card-text {
+  margin-top: 10px;
+  font-family: 'Dancing Script', 'Lora', serif;
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #ffd76a;
+  text-shadow: 0 0 12px rgba(255, 200, 80, 0.45), 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.loc-card-hint {
+  margin-top: 12px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.7rem;
+  color: rgba(255, 226, 168, 0.65);
+}
+
+@keyframes locDrop {
+  0% { transform: translateY(-60vh) rotate(-12deg); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: translateY(0) rotate(0); opacity: 1; }
+}
+
+@keyframes locOut {
+  to { transform: translateY(40px) scale(0.9); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #loc-card,
+  #loc-card.loc-card-out {
     animation: none;
   }
 }
