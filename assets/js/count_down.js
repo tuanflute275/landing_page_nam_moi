@@ -5,10 +5,29 @@
       return Math.floor(Math.random() * (t - e + 1) + e);
     },
     get period() {
-      let dateString = "06/02/2027";
-      let parts = dateString.split("/");
-      let formattedDate = `${parts[1]}/${parts[0]}/${parts[2]}`;
-      let t = new Date(formattedDate).getTime();
+      let tetDate, tetYear;
+      if (typeof Lunar !== 'undefined') {
+        try {
+          let now = new Date();
+          let yr = now.getFullYear();
+          let lunarTet = Lunar.fromYmd(yr, 1, 1);
+          let solarTet = lunarTet.getSolar();
+          tetDate = new Date(solarTet.getYear(), solarTet.getMonth() - 1, solarTet.getDay());
+          if (now > new Date(tetDate.getTime() + 14 * 86400000)) {
+            lunarTet = Lunar.fromYmd(yr + 1, 1, 1);
+            solarTet = lunarTet.getSolar();
+            tetDate = new Date(solarTet.getYear(), solarTet.getMonth() - 1, solarTet.getDay());
+          }
+          tetYear = tetDate.getFullYear();
+        } catch (err) {
+          tetDate = new Date(2027, 1, 6);
+          tetYear = 2027;
+        }
+      } else {
+        tetDate = new Date(2027, 1, 6);
+        tetYear = 2027;
+      }
+      let t = tetDate.getTime();
       n = new Date(),
         r = Math.floor((t - n) / 1e3),
         o = Math.floor(r / 60),
@@ -20,7 +39,7 @@
         (r = r - 86400 * $ - 3600 * l - 60 * o),
         $ < 0 && (($ = 0), (l = 0), (o = 0), (r = 0)),
         {
-          year: new Date().getFullYear(),
+          year: tetYear - 1,
           days: $,
           hours: l,
           minutes: o,
@@ -178,4 +197,15 @@
     },
   };
   e.animate();
+
+  // Auto-update năm trên splash screen và document title
+  try {
+    let tetYr = e.period.year + 1;
+    let thienCan = ['Canh','Tân','Nhâm','Quý','Giáp','Ất','Bính','Đinh','Mậu','Kỷ'];
+    let diaChi = ['Thân','Dậu','Tuất','Hợi','Tý','Sửu','Dần','Mão','Thìn','Tỵ','Ngọ','Mùi'];
+    let canChi = thienCan[tetYr % 10] + ' ' + diaChi[tetYr % 12];
+    let splashSub = document.querySelector('.splash-subtitle');
+    if (splashSub) splashSub.textContent = '✨ ' + canChi + ' — ' + tetYr + ' ✨';
+    document.title = 'HAPPY NEW YEAR - ' + tetYr + ' | TUANFLUTE';
+  } catch (err) {}
 })();

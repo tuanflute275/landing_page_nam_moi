@@ -190,4 +190,4 @@ Mở `http://localhost:3000/dashboard.html`.
 
 ## 👤 Tác giả
 
-**TUANFLUTE** — [tuanflute275.github.io/introduce](https://tuanflute275.github.io/introduce/)
+**TUANFLUTE** — [tuanflute275.github.io/landing_page_gioi_thieu](https://tuanflute275.github.io/landing_page_gioi_thieu/)

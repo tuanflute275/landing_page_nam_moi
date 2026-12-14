@@ -111,10 +111,12 @@
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
-.avnendv-ad:hover .ad-qr-popup {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  pointer-events: auto;
+@media (hover: hover) {
+  .avnendv-ad:hover .ad-qr-popup {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
 }
 
 .ad-qr-popup img {
@@ -137,12 +139,14 @@
 /* Responsive mobile */
 @media (max-width: 480px) {
   .avnendv-ad {
-    padding: 6px 12px 6px 6px;
-    gap: 8px;
-    right: 10px;
-    bottom: 10px;
+    padding: 6px 10px;
+    gap: 0;
+    right: 8px;
+    bottom: 8px;
+    max-width: 140px;
+    border-radius: 20px;
   }
-  .ad-avatar { width: 36px; height: 36px; }
-  .ad-name   { font-size: 0.75rem; }
-  .ad-tagline { font-size: 0.65rem; }
+  .ad-avatar-wrap { display: none; }
+  .ad-name   { font-size: 0.7rem; }
+  .ad-tagline { display: none; }
 }

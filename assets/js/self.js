@@ -7,7 +7,7 @@ let app = {
       let t = document.createElement("a");
       (t.className = "avnendv-ad"),
         t.setAttribute("target", "_blank"),
-        t.setAttribute("href", "https://tuanflute275.github.io/introduce/"),
+        t.setAttribute("href", "https://tuanflute275.github.io/landing_page_gioi_thieu/"),
         (t.innerHTML = `
           <div class="ad-avatar-wrap">
             <img class="ad-avatar" src="assets/img/avatar.jpg" alt="avatar">
