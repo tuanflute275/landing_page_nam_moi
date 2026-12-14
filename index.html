@@ -45,11 +45,20 @@
 <body>
   <!-- Splash Screen -->
   <div id="splash-screen">
+    <div class="splash-glow"></div>
     <div class="splash-particles" id="splash-particles"></div>
-    <div class="splash-lanterns">🏮🏮🏮</div>
-    <div class="splash-title">Chúc Mừng Năm Mới</div>
-    <div class="splash-subtitle">✨ Đinh Mùi — 2027 ✨</div>
-    <button type="button" class="splash-open-btn" id="splash-open-btn">🧧 Mở Thiệp</button>
+    <img class="splash-branch splash-branch--left" src="assets/img/den_long.png" alt="" />
+    <img class="splash-branch splash-branch--right" src="assets/img/den_long.png" alt="" />
+    <div class="splash-card">
+      <div class="splash-kicker">Thiệp chúc xuân</div>
+      <div class="splash-orn"><span></span>✿<span></span></div>
+      <div class="splash-title">Chúc Mừng Năm Mới</div>
+      <div class="splash-subtitle">✨ Đinh Mùi — 2027 ✨</div>
+      <div class="splash-to" id="splash-to">Một lời chúc xuân gửi đến bạn</div>
+      <button type="button" class="splash-open-btn" id="splash-open-btn">🧧 Mở Thiệp</button>
+      <div class="splash-hint">♪ Bật âm thanh để nghe nhạc xuân</div>
+      <div class="splash-sign">TUANFLUTE</div>
+    </div>
   </div>
 
   <div id="setting-btn">
@@ -398,15 +407,41 @@
         var splashEl = document.getElementById("splash-screen");
         var particlesEl = document.getElementById("splash-particles");
         if (particlesEl) {
-          for (var p = 0; p < 25; p++) {
+          var petalImgs = ["assets/img/hoa_mai.png", "assets/img/hoa_dao.png"];
+          var petalCount = window.innerWidth <= 480 ? 10 : 16;
+          for (var q = 0; q < petalCount; q++) {
+            var petal = document.createElement("img");
+            petal.className = "splash-petal";
+            petal.alt = "";
+            petal.src = petalImgs[q % 2];
+            petal.style.left = Math.random() * 100 + "%";
+            petal.style.width = (16 + Math.random() * 18) + "px";
+            petal.style.animationDuration = (7 + Math.random() * 6) + "s";
+            petal.style.animationDelay = (-Math.random() * 10) + "s";
+            petal.style.setProperty("--dx", (Math.random() * 160 - 80) + "px");
+            petal.style.setProperty("--rot", (Math.random() * 720 - 360) + "deg");
+            particlesEl.appendChild(petal);
+          }
+          for (var p = 0; p < 18; p++) {
             var dot = document.createElement("div");
             dot.className = "splash-particle";
             dot.style.left = Math.random() * 100 + "%";
-            dot.style.animationDuration = (3 + Math.random() * 4) + "s";
-            dot.style.animationDelay = Math.random() * 3 + "s";
-            dot.style.width = dot.style.height = (3 + Math.random() * 5) + "px";
+            dot.style.animationDuration = (4 + Math.random() * 5) + "s";
+            dot.style.animationDelay = (-Math.random() * 6) + "s";
+            dot.style.width = dot.style.height = (2 + Math.random() * 4) + "px";
             particlesEl.appendChild(dot);
           }
+        }
+
+        // Link có ?to=Tên → thiệp dành riêng cho người nhận (textContent nên an toàn với XSS)
+        var toEl = document.getElementById("splash-to");
+        var toName = new URLSearchParams(window.location.search).get("to");
+        if (toEl && toName && toName.trim()) {
+          toEl.textContent = "Thiệp dành riêng cho";
+          var nameEl = document.createElement("span");
+          nameEl.className = "splash-to-name";
+          nameEl.textContent = toName.trim().slice(0, 40);
+          toEl.appendChild(nameEl);
         }
 
         var splashBtn = document.getElementById("splash-open-btn");
@@ -425,6 +460,7 @@
               console.error("Phát nhạc thất bại: ", error);
               hideMusicLoading();
             });
+            if (window.SFX) window.SFX.play("coin");
             splashEl.classList.add("splash-hide");
           });
         }
