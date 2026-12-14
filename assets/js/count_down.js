@@ -208,9 +208,12 @@
     let tetYr = e.period.year + 1;
     let thienCan = ['Canh','Tân','Nhâm','Quý','Giáp','Ất','Bính','Đinh','Mậu','Kỷ'];
     let diaChi = ['Thân','Dậu','Tuất','Hợi','Tý','Sửu','Dần','Mão','Thìn','Tỵ','Ngọ','Mùi'];
+    let conGiap = ['🐵','🐓','🐶','🐷','🐭','🐃','🐯','🐱','🐲','🐍','🐴','🐐'];
     let canChi = thienCan[tetYr % 10] + ' ' + diaChi[tetYr % 12];
+    window.__canChi = canChi;
+    window.__zodiac = conGiap[tetYr % 12];
     let splashSub = document.querySelector('.splash-subtitle');
-    if (splashSub) splashSub.textContent = '✨ ' + canChi + ' — ' + tetYr + ' ✨';
+    if (splashSub) splashSub.textContent = '✨ ' + canChi + ' ' + window.__zodiac + ' — ' + tetYr + ' ✨';
     document.title = 'HAPPY NEW YEAR - ' + tetYr + ' | TUANFLUTE';
   } catch (err) {}
 })();

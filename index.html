@@ -24,7 +24,9 @@
 
   <title>HAPPY NEW YEAR - 2027 | TUANFLUTE</title>
   <link href="assets/img/logo.jpg" rel="icon" />
-  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;700&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;700&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;1,500&display=block" rel="stylesheet">
 
   <!-- PWA -->
   <link rel="manifest" href="/manifest.json" />
@@ -93,59 +95,96 @@
       <li><a href="javascript:void(0)" id="open-playlist-panel"><i class="fa-solid fa-music"></i> Danh sách phát</a></li>
       <li><a href="javascript:void(0)" id="toggle-lite"><i class="fa-solid fa-leaf"></i> Chế độ nhẹ: TẮT</a></li>
       <li><a href="javascript:void(0)" id="open-share-panel"><i class="fa-solid fa-gift"></i> Tạo lời chúc &amp; chia sẻ</a></li>
+      <li><a href="javascript:void(0)" id="open-sky-lantern"><i class="fa-solid fa-dove"></i> Thả đèn ước nguyện</a></li>
+      <li><a href="javascript:void(0)" id="open-wish-wall"><i class="fa-solid fa-book-open"></i> Sổ lưu bút</a></li>
     </ul>
   </div>
 
-  <!-- Share / Tạo lời chúc panel -->
+  <!-- Share / Tạo thiệp: bước 1 nhập thông tin → bước 2 gửi -->
   <div id="share-overlay" class="hidden">
     <div id="share-panel">
       <button type="button" id="share-close" aria-label="Đóng"><i class="fa-solid fa-xmark"></i></button>
-      <h2><i class="fa-solid fa-gift" style="color: #ffb464; margin-right: 8px;"></i>Tạo lời chúc riêng</h2>
-      <p class="share-desc">Nhập tên người nhận để tạo link thiệp cá nhân hoá, sau đó gửi qua Zalo / Messenger / SMS.</p>
-      <div class="share-avatar-row">
-        <div id="avatar-crop-frame" class="avatar-crop-frame">
-          <span id="avatar-crop-placeholder" class="avatar-crop-placeholder"><i class="fa-solid fa-camera"></i></span>
-          <img id="avatar-crop-img" class="avatar-crop-img hidden" alt="" draggable="false" />
+      <h2><i class="fa-solid fa-gift" style="color: #ffb464; margin-right: 8px;"></i>Tạo thiệp chúc Tết</h2>
+      <p class="share-desc">Nhập tên người nhận, bấm <b>Tạo thiệp</b> rồi gửi qua Zalo / Messenger.</p>
+
+      <div class="share-step">
+        <div class="share-step-num">1</div>
+        <div class="share-step-body">
+          <label class="share-label" for="share-name-input">Gửi đến <span class="share-req">*</span></label>
+          <input type="text" id="share-name-input" maxlength="40" placeholder="Ví dụ: Minh, Linh, Anh Tuấn..." autocomplete="off" />
+          <label class="share-label" for="share-from-input">Tên của bạn <span class="share-opt">(để người nhận chúc lại)</span></label>
+          <input type="text" id="share-from-input" maxlength="40" placeholder="Ví dụ: Tuấn" autocomplete="off" />
+          <details class="share-avatar-details">
+            <summary><i class="fa-solid fa-camera"></i> Thêm ảnh kèm lời chúc <span class="share-opt">(tuỳ chọn)</span></summary>
+            <div class="share-avatar-row">
+              <div id="avatar-crop-frame" class="avatar-crop-frame">
+                <span id="avatar-crop-placeholder" class="avatar-crop-placeholder"><i class="fa-solid fa-camera"></i></span>
+                <img id="avatar-crop-img" class="avatar-crop-img hidden" alt="" draggable="false" />
+              </div>
+              <div class="avatar-crop-side">
+                <div class="avatar-crop-buttons">
+                  <button type="button" id="avatar-pick-btn"><i class="fa-solid fa-image"></i> Chọn ảnh</button>
+                  <button type="button" id="avatar-remove-btn" class="hidden" title="Xoá ảnh"><i class="fa-solid fa-trash"></i></button>
+                </div>
+                <input type="range" id="avatar-zoom-range" class="hidden" min="0" max="1" step="0.001" value="0" />
+                <p class="avatar-crop-hint">Kéo ảnh để căn chỉnh, dùng thanh trượt để phóng to</p>
+              </div>
+              <input type="file" id="avatar-file-input" accept="image/*" class="hidden" />
+            </div>
+          </details>
+          <button type="button" id="share-gen-btn" class="share-primary"><i class="fa-solid fa-wand-magic-sparkles"></i> Tạo thiệp</button>
+          <p id="share-stale-hint" class="share-stale-hint hidden" style="display: none">Thông tin đã đổi — bấm <b>Tạo thiệp</b> lại để cập nhật.</p>
         </div>
-        <div class="avatar-crop-side">
-          <div class="avatar-crop-buttons">
-            <button type="button" id="avatar-pick-btn"><i class="fa-solid fa-image"></i> Chọn ảnh</button>
-            <button type="button" id="avatar-remove-btn" class="hidden" title="Xoá ảnh"><i class="fa-solid fa-trash"></i></button>
+      </div>
+
+      <div id="share-result" class="share-step is-empty">
+        <div class="share-step-num">2</div>
+        <div class="share-step-body">
+          <p class="share-result-title">
+            <span class="when-empty">Thiệp sẽ hiện ở đây sau khi bấm <b>Tạo thiệp</b></span>
+            <span class="when-ready">Thiệp cho <b id="share-result-name"></b> đã sẵn sàng 🎉</span>
+          </p>
+          <div id="card-preview"><div class="card-placeholder"><i class="fa-regular fa-image"></i></div></div>
+          <button type="button" id="share-native-btn" class="share-primary share-send"><i class="fa-solid fa-paper-plane"></i> Gửi ngay</button>
+          <div class="share-link-box">
+            <span id="share-link-text"></span>
+            <button type="button" id="share-copy-btn" title="Copy link"><i class="fa-regular fa-clone"></i></button>
           </div>
-          <input type="range" id="avatar-zoom-range" class="hidden" min="0" max="1" step="0.001" value="0" />
-          <p class="avatar-crop-hint">Tuỳ chọn: thêm ảnh nhỏ đi kèm lời chúc</p>
-        </div>
-        <input type="file" id="avatar-file-input" accept="image/*" class="hidden" />
-      </div>
-      <div class="share-input-row">
-        <input type="text" id="share-name-input" maxlength="40" placeholder="Ví dụ: Minh, Linh, Anh Tuấn..." autocomplete="off" />
-        <button type="button" id="share-gen-btn">Tạo link</button>
-      </div>
-      <!-- Tạo thiệp hình ảnh -->
-      <div id="card-gen-section">
-        <button type="button" id="card-gen-btn"><i class="fa-solid fa-image"></i> Tạo thiệp hình ảnh</button>
-        <div id="card-preview" class="hidden"></div>
-        <button type="button" id="card-download-btn" class="hidden"><i class="fa-solid fa-download"></i> Tải thiệp về</button>
-      </div>
-      <div id="share-result" class="hidden">
-        <div class="share-link-box">
-          <span id="share-link-text"></span>
-          <button type="button" id="share-copy-btn" title="Copy link"><i class="fa-regular fa-clone"></i></button>
-        </div>
-        <div id="share-qrcode-container">
-          <div id="share-qrcode"></div>
-          <p class="qrcode-hint">Quét mã QR để mở trực tiếp trên điện thoại</p>
-          <div class="qrcode-actions">
-            <button type="button" id="share-qr-download-btn"><i class="fa-solid fa-download"></i> Tải ảnh QR</button>
-            <button type="button" id="share-qr-copy-btn"><i class="fa-regular fa-copy"></i> Sao chép QR</button>
+          <div class="share-secondary">
+            <button type="button" id="card-download-btn"><i class="fa-solid fa-image"></i> Tải ảnh</button>
+            <button type="button" id="card-video-btn"><i class="fa-solid fa-film"></i> Tải video</button>
+            <button type="button" id="share-qr-download-btn"><i class="fa-solid fa-qrcode"></i> Tải mã QR</button>
+            <button type="button" id="share-preview-btn"><i class="fa-regular fa-eye"></i> Xem trước</button>
           </div>
+          <div id="share-qrcode" aria-hidden="true"></div>
+          <p id="share-copy-toast" class="hidden"><i class="fa-solid fa-circle-check" style="margin-right: 5px;"></i>Đã copy link thành công!</p>
         </div>
-        <div class="share-actions">
-          <button type="button" id="share-native-btn"><i class="fa-solid fa-paper-plane" style="margin-right: 6px;"></i>Chia sẻ ngay</button>
-          <button type="button" id="share-preview-btn"><i class="fa-regular fa-eye" style="margin-right: 6px;"></i>Xem trước</button>
-        </div>
-        <p id="share-copy-toast" class="hidden"><i class="fa-solid fa-circle-check" style="margin-right: 5px;"></i>Đã copy link thành công!</p>
       </div>
+    </div>
+  </div>
+
+  <!-- Thả đèn trời ước nguyện -->
+  <div id="lantern-overlay" class="hidden">
+    <div class="wish-panel">
+      <button type="button" id="lantern-close" class="wish-close" aria-label="Đóng"><i class="fa-solid fa-xmark"></i></button>
+      <h2>🏮 Thả đèn ước nguyện</h2>
+      <p class="wish-desc">Viết một điều ước cho năm mới rồi thả đèn bay lên trời.</p>
+      <textarea id="lantern-input" maxlength="80" rows="3" placeholder="Ví dụ: Cả nhà luôn mạnh khoẻ..."></textarea>
+      <button type="button" id="lantern-send" class="wish-submit">Thả đèn</button>
+    </div>
+  </div>
+
+  <!-- Sổ lưu bút -->
+  <div id="wishwall-overlay" class="hidden">
+    <div class="wish-panel wish-panel--wall">
+      <button type="button" id="wishwall-close" class="wish-close" aria-label="Đóng"><i class="fa-solid fa-xmark"></i></button>
+      <h2>📖 Sổ lưu bút</h2>
+      <p class="wish-desc">Để lại một lời chúc — mọi người ghé thăm thiệp đều thấy.</p>
+      <input type="text" id="wishwall-name" maxlength="30" placeholder="Tên của bạn" autocomplete="off" />
+      <textarea id="wishwall-msg" maxlength="120" rows="2" placeholder="Lời chúc của bạn..."></textarea>
+      <button type="button" id="wishwall-send" class="wish-submit">Gửi lời chúc</button>
+      <p id="wishwall-status" class="wish-status"></p>
+      <ul id="wishwall-list"></ul>
     </div>
   </div>
 
@@ -270,6 +309,10 @@
   <script src="assets/js/splash-fx.js"></script>
   <script src="assets/js/celebrate.js"></script>
   <script src="assets/js/wow.js"></script>
+  <script src="assets/js/parallax.js"></script>
+  <script src="assets/js/season.js"></script>
+  <script src="assets/js/extras.js"></script>
+  <script src="assets/js/wishwall.js"></script>
   <script src="assets/js/snowflake.js"></script>
   <script src="assets/js/custom.js"></script>
   <script src="assets/js/micro.js"></script>
@@ -454,6 +497,13 @@
           nameEl.className = "splash-to-name";
           nameEl.textContent = toName.trim().slice(0, 40);
           toEl.appendChild(nameEl);
+          var fromName = new URLSearchParams(window.location.search).get("from");
+          if (fromName && fromName.trim()) {
+            var fromEl = document.createElement("span");
+            fromEl.className = "splash-from";
+            fromEl.textContent = "Từ: " + fromName.trim().slice(0, 40);
+            toEl.appendChild(fromEl);
+          }
         }
 
         var splashBtn = document.getElementById("splash-open-btn");

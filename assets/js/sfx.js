@@ -100,6 +100,11 @@
     pop: function () {
       noiseBurst(0, 0.07, 3200, 1.2, 0.35);
     },
+    // Pháo nổ giòn — tiếng nổ ngắn, gắt.
+    cracker: function () {
+      noiseBurst(0, 0.12, 1800, 0.5, 0.9);
+      tone(140, 0, 0.08, "square", 0.35);
+    },
     // Gói bánh xong — hợp âm 3 nốt đi lên, ấm áp.
     success: function () {
       tone(523, 0, 0.22, "triangle", 0.6);

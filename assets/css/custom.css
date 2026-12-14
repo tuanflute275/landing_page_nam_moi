@@ -166,6 +166,29 @@
   z-index: 1;
 }
 
+/* Chiều sâu 3D (parallax.js đặt --px/--py từ -1 đến 1). Dùng thuộc tính `translate`
+   riêng để cộng dồn với các animation `transform` sẵn có, không đè lên nhau. */
+.holder::before {
+  scale: 1.08;
+  translate: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -10px);
+}
+
+.den-long__group {
+  translate: calc(var(--px, 0) * -24px) calc(var(--py, 0) * -10px);
+}
+
+.new-year {
+  translate: calc(var(--px, 0) * -8px) calc(var(--py, 0) * -6px);
+}
+
+.group__common.dragon {
+  translate: calc(var(--px, 0) * -36px) calc(var(--py, 0) * -12px);
+}
+
+.group__common.tet_xum_vay {
+  translate: calc(var(--px, 0) * -30px) calc(var(--py, 0) * -10px);
+}
+
 /* Kỳ lân bấm được: mở lại pointer-events (bị chặn bởi .holder{pointer-events:none})
    để bấm vào phát tiếng múa lân + nhún nhảy nhẹ. */
 .group__common.dragon {
@@ -669,8 +692,8 @@
 #share-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(6px);
+  /* Không làm mờ nền: pháo hoa động phía sau khiến blur phải tính lại mỗi khung hình, gây giật */
+  background: rgba(0, 0, 0, 0.72);
   z-index: 12000;
   display: flex;
   align-items: center;
@@ -688,6 +711,12 @@
   padding: 32px 28px 28px;
   max-width: 460px;
   width: 100%;
+  /* body đang overflow:hidden — panel cao hơn màn hình (khi có ảnh thiệp) phải tự cuộn bên trong */
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255,255,255,0.06) inset;
   animation: sharePanelIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -3588,5 +3617,872 @@
   }
   .quiz-result-actions {
     flex-direction: column;
+  }
+}
+
+/* ============================================
+   THEO THỜI ĐIỂM — Đang Tết, Ông Táo / Tất niên, con giáp, chế độ đêm
+   ============================================ */
+body.tet-mode .new-year .controls {
+  display: none;
+}
+
+.tet-banner {
+  margin: 14px auto 6px;
+  padding: 0 16px;
+  text-align: center;
+}
+
+.tet-banner-title {
+  font-family: 'Dancing Script', 'Lora', serif;
+  font-weight: 700;
+  font-size: clamp(2.4rem, 9vw, 4.4rem);
+  line-height: 1.15;
+  background: linear-gradient(100deg, #ffd76a 0%, #fff4c2 30%, #ffb627 50%, #fff4c2 70%, #ffd76a 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.45));
+  animation: splashShine 4.5s linear infinite;
+}
+
+.tet-banner-wish {
+  margin-top: 6px;
+  font-family: 'Lora', serif;
+  font-size: clamp(0.95rem, 3.6vw, 1.2rem);
+  color: #fdf6ec;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+.tet-ribbon,
+.zodiac-chip {
+  display: block;
+  width: fit-content;
+  margin: 8px auto 0;
+  font-family: 'Lora', serif;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.tet-ribbon {
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 215, 106, 0.45);
+  background: linear-gradient(135deg, rgba(139, 0, 0, 0.85), rgba(178, 34, 34, 0.85));
+  color: #ffe08a;
+  font-size: clamp(0.8rem, 3.2vw, 1rem);
+  font-weight: 600;
+}
+
+.zodiac-chip {
+  font-size: clamp(0.8rem, 3vw, 0.95rem);
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: rgba(255, 224, 170, 0.9);
+}
+
+body.tet-mode .zodiac-chip {
+  display: none;
+}
+
+/* Ban đêm chỉ cho đèn lồng toả sáng, giữ nguyên độ tươi của nền */
+body.night .den-long__group img {
+  filter: drop-shadow(0 0 22px rgba(255, 140, 40, 0.85)) brightness(1.12);
+}
+
+/* ============================================
+   VỆT KIM TUYẾN + SÓNG NHẠC
+   ============================================ */
+#sparkle-trail {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 9000;
+  pointer-events: none;
+}
+
+#np-pill.np-live .np-pill-eq span {
+  animation: none;
+  transition: height 0.08s linear;
+}
+
+.np-viz {
+  display: block;
+  width: 240px;
+  max-width: 100%;
+  height: 56px;
+  margin: 0 auto 10px;
+}
+
+/* ============================================
+   CHÚC LẠI + TÊN NGƯỜI GỬI
+   ============================================ */
+.reply-btn {
+  position: fixed;
+  right: 20px;
+  bottom: 306px;
+  z-index: 9998;
+  max-width: 260px;
+  padding: 11px 24px;
+  border: 1px solid rgba(255, 215, 106, 0.7);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #cf3a24, #8b0000);
+  color: #ffe08a;
+  font-family: 'Lora', serif;
+  font-size: 0.98rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+  animation: replyGlow 2.6s ease-in-out 0.6s infinite;
+}
+
+/* Mặc định nút luôn hiện; JS chỉ tạm giấu (reply-pending) để làm hiệu ứng trồi lên sau khi mở thiệp */
+.reply-btn.reply-pending {
+  opacity: 0;
+  transform: translateY(24px);
+  pointer-events: none;
+  animation: none;
+}
+
+@keyframes replyGlow {
+  0%, 100% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 0 rgba(255, 215, 106, 0); }
+  50% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 22px 2px rgba(255, 215, 106, 0.45); }
+}
+
+@media (hover: hover) {
+  .reply-btn:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.splash-from {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.9em;
+  font-style: italic;
+  color: rgba(255, 224, 180, 0.75);
+}
+
+.share-extra-row {
+  display: flex;
+  gap: 10px;
+  margin: -6px 0 16px;
+}
+
+#share-from-input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  color: #fff;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.85rem;
+  padding: 9px 12px;
+  outline: none;
+}
+
+#share-from-input::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+#card-video-btn {
+  margin-top: 10px;
+  width: 100%;
+  background: linear-gradient(135deg, #9b59b6, #6c3483);
+  border: none;
+  border-radius: 10px;
+  color: #fff;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 10px 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+#card-video-btn:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+/* ============================================
+   THẢ ĐÈN TRỜI + SỔ LƯU BÚT
+   ============================================ */
+#lantern-overlay,
+#wishwall-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.72);
+}
+
+#lantern-overlay.hidden,
+#wishwall-overlay.hidden {
+  display: none;
+}
+
+.wish-panel {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  padding: 30px 24px 24px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 180, 100, 0.25);
+  background: linear-gradient(135deg, rgba(30, 8, 8, 0.96), rgba(80, 15, 15, 0.93));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  animation: sharePanelIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wish-panel--wall {
+  max-height: min(640px, 86vh);
+}
+
+.wish-panel:not(.wish-panel--wall) {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Danh sách trong flex column cần min-height:0 thì mới cuộn riêng được */
+#wishwall-list {
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.wish-panel h2 {
+  margin: 0;
+  font-family: 'Inter', sans-serif;
+  font-size: 1.2rem;
+  color: #fff;
+}
+
+.wish-desc {
+  margin: 0 0 4px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.wish-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+}
+
+.wish-panel input,
+.wish-panel textarea {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  color: #fff;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.9rem;
+  padding: 10px 12px;
+  outline: none;
+  resize: none;
+}
+
+.wish-panel input:focus,
+.wish-panel textarea:focus {
+  border-color: rgba(255, 180, 80, 0.6);
+}
+
+.wish-submit {
+  border: none;
+  border-radius: 10px;
+  padding: 11px 16px;
+  background: linear-gradient(135deg, #d4762a, #c0392b);
+  color: #fff;
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wish-submit:disabled {
+  opacity: 0.6;
+}
+
+.wish-status {
+  margin: 0;
+  min-height: 1em;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.78rem;
+  color: #ffd76a;
+}
+
+#wishwall-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#wishwall-list li {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.wish-msg {
+  margin: 0;
+  font-family: 'Lora', serif;
+  font-size: 0.9rem;
+  color: #fdf6ec;
+  word-break: break-word;
+}
+
+.wish-who {
+  display: block;
+  margin-top: 4px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.72rem;
+  color: rgba(255, 215, 106, 0.8);
+}
+
+#wishwall-list .wish-empty {
+  font-family: 'Inter', sans-serif;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.55);
+  text-align: center;
+}
+
+.sky-lantern {
+  position: fixed;
+  bottom: -140px;
+  z-index: 11000;
+  width: 70px;
+  margin-left: -35px;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: skyRise 11s cubic-bezier(0.3, 0, 0.7, 1) forwards;
+}
+
+.sky-lantern-body {
+  width: 54px;
+  height: 66px;
+  border-radius: 40% 40% 22% 22% / 50% 50% 18% 18%;
+  background: radial-gradient(ellipse at 50% 70%, #fff4c2 0%, #ffb627 35%, #e2561c 75%, #a8260f 100%);
+  box-shadow: 0 0 30px 8px rgba(255, 170, 60, 0.6), 0 0 80px 20px rgba(255, 140, 40, 0.25);
+  animation: skyFlicker 1.6s ease-in-out infinite, skySway 3s ease-in-out infinite;
+}
+
+.sky-lantern-text {
+  margin-top: 8px;
+  width: 180px;
+  font-family: 'Dancing Script', 'Lora', serif;
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.25;
+  text-align: center;
+  color: #fff4c2;
+  text-shadow: 0 0 12px rgba(255, 180, 60, 0.9), 0 2px 6px rgba(0, 0, 0, 0.6);
+  word-break: break-word;
+}
+
+@keyframes skyRise {
+  0% { transform: translateY(0) scale(1); opacity: 0; }
+  8% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translateY(calc(-100vh - 260px)) scale(0.45); opacity: 0; }
+}
+
+@keyframes skyFlicker {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+
+@keyframes skySway {
+  0%, 100% { transform: rotate(-4deg) translateX(-6px); }
+  50% { transform: rotate(4deg) translateX(6px); }
+}
+
+#wish-ticker {
+  position: fixed;
+  top: 40px;
+  left: 50%;
+  z-index: 8;
+  max-width: min(560px, 70vw);
+  padding: 5px 14px;
+  translate: -50% 0;
+  border-radius: 999px;
+  background: rgba(30, 8, 8, 0.55);
+  backdrop-filter: blur(6px);
+  font-family: 'Lora', serif;
+  font-size: 0.78rem;
+  color: rgba(255, 240, 220, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+#wish-ticker.wt-show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (max-width: 480px) {
+  .share-extra-row {
+    flex-direction: column;
+    gap: 8px;
+  }
+  #wish-ticker {
+    top: 32px;
+    max-width: 62vw;
+    font-size: 0.7rem;
+  }
+  /* Điện thoại: nằm trong khối lời chúc, ngay dưới chữ */
+  .reply-btn.reply-inline {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    display: block;
+    margin: 14px auto 0;
+    font-size: 0.88rem;
+    padding: 9px 18px;
+    max-width: calc(100vw - 48px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sky-lantern-body {
+    animation: none;
+  }
+}
+
+/* ============================================
+   THANH CUỘN — mảnh, vàng, nền trong suốt cho các panel
+   ============================================ */
+#share-panel,
+#playlist-list,
+.wish-panel,
+#wishwall-list {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 200, 100, 0.45) transparent;
+}
+
+#share-panel::-webkit-scrollbar,
+#playlist-list::-webkit-scrollbar,
+.wish-panel::-webkit-scrollbar,
+#wishwall-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+#share-panel::-webkit-scrollbar-track,
+#playlist-list::-webkit-scrollbar-track,
+.wish-panel::-webkit-scrollbar-track,
+#wishwall-list::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 18px 0;
+}
+
+#share-panel::-webkit-scrollbar-thumb,
+#playlist-list::-webkit-scrollbar-thumb,
+.wish-panel::-webkit-scrollbar-thumb,
+#wishwall-list::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(255, 215, 106, 0.55), rgba(212, 118, 42, 0.55));
+  border-radius: 999px;
+}
+
+#share-panel::-webkit-scrollbar-thumb:hover,
+#playlist-list::-webkit-scrollbar-thumb:hover,
+.wish-panel::-webkit-scrollbar-thumb:hover,
+#wishwall-list::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #ffd76a, #d4762a);
+}
+
+#share-panel::-webkit-scrollbar-button,
+.wish-panel::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* ============================================
+   PANEL TẠO THIỆP — bố cục 2 bước
+   ============================================ */
+#share-panel .share-desc {
+  margin-bottom: 18px;
+}
+
+#share-panel .share-desc b {
+  color: #ffd76a;
+}
+
+#share-panel .share-step {
+  display: flex;
+  gap: 12px;
+}
+
+/* Phải ghi rõ: quy tắc display:flex ở trên mạnh hơn class .hidden chung */
+#share-panel .share-step.hidden {
+  display: none;
+}
+
+#share-panel .share-step + .share-step {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#share-panel .share-step-num {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #ffd76a, #d4762a);
+  color: #3a0c0c;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+#share-panel .share-step-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#share-panel .share-label {
+  font-family: 'Inter', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+#share-panel .share-label + input {
+  margin-bottom: 4px;
+}
+
+#share-panel .share-req {
+  color: #ff8a65;
+}
+
+#share-panel .share-opt {
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+#share-panel #share-name-input,
+#share-panel #share-from-input {
+  width: 100%;
+  flex: none;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+}
+
+/* Ảnh kèm lời chúc: thu gọn thành 1 dòng, bấm mới mở */
+#share-panel .share-avatar-details {
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  padding: 0 12px;
+}
+
+#share-panel .share-avatar-details summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 10px 0;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+#share-panel .share-avatar-details summary::-webkit-details-marker {
+  display: none;
+}
+
+#share-panel .share-avatar-details summary i {
+  margin-right: 6px;
+  color: #ffb464;
+}
+
+#share-panel .share-avatar-details[open] summary {
+  color: #ffd76a;
+}
+
+#share-panel .share-avatar-details .share-avatar-row {
+  margin: 0 0 12px;
+}
+
+/* Nút chính duy nhất ở mỗi bước */
+#share-panel .share-primary {
+  width: 100%;
+  margin-top: 6px;
+  padding: 13px 16px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #d4762a, #c0392b);
+  color: #fff;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 6px 18px rgba(192, 57, 43, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s;
+}
+
+#share-panel .share-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(192, 57, 43, 0.45);
+}
+
+#share-panel .share-primary:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+#share-panel .share-send {
+  background: linear-gradient(135deg, #2ecc71, #27ae60);
+  box-shadow: 0 6px 18px rgba(39, 174, 96, 0.35);
+}
+
+#share-panel .share-send:hover {
+  box-shadow: 0 10px 24px rgba(39, 174, 96, 0.45);
+}
+
+#share-panel .share-stale-hint {
+  margin: 2px 0 0;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.78rem;
+  color: #ffd76a;
+  text-align: center;
+}
+
+#share-panel .share-result-title {
+  margin: 2px 0 4px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+#share-panel .share-result-title b {
+  color: #ffd76a;
+}
+
+#share-panel #card-preview {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+}
+
+#share-panel .card-preview-img {
+  width: 100%;
+  max-width: 200px;
+  border-radius: 10px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+#share-panel .share-link-box {
+  margin: 4px 0 0;
+}
+
+/* Hàng nút phụ: nhỏ, cùng một kiểu */
+#share-panel .share-secondary {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+#share-panel .share-secondary button {
+  width: 100%;
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.88);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: none;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+#share-panel .share-secondary button:hover {
+  background: rgba(255, 180, 100, 0.14);
+  border-color: rgba(255, 180, 100, 0.45) !important;
+  color: #ffd76a;
+  transform: none;
+}
+
+#share-panel .share-secondary button.hidden {
+  display: none;
+}
+
+#share-panel .share-secondary button:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+/* QR riêng chỉ dùng để tải về, đã có sẵn trên thiệp nên không hiện */
+#share-panel #share-qrcode {
+  display: none;
+}
+
+#share-panel #share-copy-toast {
+  margin-top: 2px;
+}
+
+@media (max-width: 480px) {
+  #share-panel .share-step {
+    gap: 10px;
+  }
+  #share-panel .share-step-num {
+    width: 22px;
+    height: 22px;
+    font-size: 0.72rem;
+  }
+  #share-panel .card-preview-img {
+    max-width: 170px;
+  }
+}
+
+/* Bước 2 ở trạng thái chờ (chưa bấm Tạo thiệp) */
+#share-result .when-ready,
+#share-result.is-empty .when-empty {
+  display: inline;
+}
+
+#share-result .when-empty,
+#share-result.is-empty .when-ready {
+  display: none;
+}
+
+#share-result.is-empty .share-result-title {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+#share-panel .card-placeholder {
+  width: 100%;
+  max-width: 200px;
+  aspect-ratio: 800 / 1120;
+  border-radius: 10px;
+  border: 1.5px dashed rgba(255, 215, 106, 0.3);
+  background: rgba(255, 255, 255, 0.04);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 215, 106, 0.35);
+  font-size: 2rem;
+}
+
+#share-result.is-empty #share-link-text {
+  color: rgba(255, 255, 255, 0.4);
+  font-style: italic;
+}
+
+#share-result.is-empty button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+@media (max-width: 480px) {
+  #share-panel .card-placeholder {
+    max-width: 170px;
+  }
+}
+
+/* Thiệp đang được vẽ */
+#share-panel .card-loading {
+  flex-direction: column;
+  gap: 10px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.78rem;
+  color: rgba(255, 215, 106, 0.7);
+}
+
+#share-panel .card-spinner {
+  width: 26px;
+  height: 26px;
+  border: 3px solid rgba(255, 215, 106, 0.2);
+  border-top-color: #ffd76a;
+  border-radius: 50%;
+  animation: musicLoadingSpin 0.8s linear infinite;
+}
+
+/* Khung xem trước có kích thước cố định (đúng tỉ lệ thiệp 800×1120) cho mọi trạng thái:
+   ô chờ, đang vẽ và ảnh thật đều lấp đầy khung → nội dung bên dưới không bị đẩy lên xuống */
+#share-panel #card-preview {
+  position: relative;
+  width: 200px;
+  max-width: 100%;
+  aspect-ratio: 800 / 1120;
+  margin: 0 auto;
+  display: block;
+}
+
+#share-panel #card-preview > .card-placeholder,
+#share-panel #card-preview > .card-preview-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+
+#share-panel #card-preview > .card-preview-img {
+  object-fit: cover;
+  animation: cardFadeIn 0.35s ease;
+}
+
+@keyframes cardFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 480px) {
+  #share-panel #card-preview {
+    width: 170px;
   }
 }

@@ -41,6 +41,16 @@ async function ensureSchema() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )
   `);
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS wishes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      message TEXT NOT NULL,
+      ip TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_wishes_ip_time ON wishes (ip, created_at)`);
   schemaReady = true;
 }
 
@@ -113,4 +123,50 @@ async function getAvatar(id) {
   return result.rows[0] || null;
 }
 
-module.exports = { insertLog, queryLogs, summaryStats, insertAvatar, getAvatar };
+async function countVisits() {
+  await ensureSchema();
+  const db = getClient();
+  const result = await db.execute(`SELECT COUNT(*) as count FROM logs WHERE type = 'visit'`);
+  return Number(result.rows[0]?.count || 0);
+}
+
+async function listWishes(limit = 30) {
+  await ensureSchema();
+  const db = getClient();
+  const result = await db.execute({
+    sql: `SELECT id, name, message, created_at FROM wishes ORDER BY id DESC LIMIT ?`,
+    args: [limit],
+  });
+  return result.rows;
+}
+
+async function recentWishFromIp(ip, seconds) {
+  await ensureSchema();
+  const db = getClient();
+  const result = await db.execute({
+    sql: `SELECT COUNT(*) as count FROM wishes WHERE ip = ? AND created_at > datetime('now', ?)`,
+    args: [ip, `-${seconds} seconds`],
+  });
+  return Number(result.rows[0]?.count || 0) > 0;
+}
+
+async function insertWish({ name, message, ip }) {
+  await ensureSchema();
+  const db = getClient();
+  await db.execute({
+    sql: `INSERT INTO wishes (name, message, ip) VALUES (?, ?, ?)`,
+    args: [name, message, ip || null],
+  });
+}
+
+module.exports = {
+  insertLog,
+  queryLogs,
+  summaryStats,
+  insertAvatar,
+  getAvatar,
+  countVisits,
+  listWishes,
+  recentWishFromIp,
+  insertWish,
+};

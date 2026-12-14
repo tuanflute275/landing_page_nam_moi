@@ -42,12 +42,15 @@ const OBFUSCATE_JS = new Set([
   "count_down.js",
   "custom.js",
   "dashboard.js",
+  "extras.js",
   "micro.js",
   "minigame.js",
+  "parallax.js",
   "now-playing.js",
   "personalize.js",
   "playlist.js",
   "script.js",
+  "season.js",
   "self.js",
   "sfx.js",
   "share.js",
@@ -55,6 +58,7 @@ const OBFUSCATE_JS = new Set([
   "splash-fx.js",
   "tracker.js",
   "wow.js",
+  "wishwall.js",
   "xin-xam.js",
 ]);
 
@@ -139,6 +143,32 @@ function obfuscateInlineScripts(html) {
   );
 }
 
+// Năm Tết sắp tới tại thời điểm build. Tết rơi vào khoảng 21/1–20/2, trang chuyển sang
+// đếm năm sau 14 ngày sau Tết, nên từ tháng 3 trở đi coi như đã sang mùa Tết năm sau.
+function upcomingTetYear(now = new Date()) {
+  return now.getMonth() >= 2 ? now.getFullYear() + 1 : now.getFullYear();
+}
+
+function canChiOf(year) {
+  const can = ["Canh", "Tân", "Nhâm", "Quý", "Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ"];
+  const chi = ["Thân", "Dậu", "Tuất", "Hợi", "Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi"];
+  return `${can[year % 10]} ${chi[year % 12]}`;
+}
+
+// Thay năm/Can Chi ghi cứng (2027 / Đinh Mùi) trong meta, tiêu đề, manifest bằng năm hiện tại.
+// Ảnh xem trước khi chia sẻ link đọc thẳng HTML tĩnh nên không thể dựa vào JavaScript.
+function stampYear() {
+  const year = upcomingTetYear();
+  const canChi = canChiOf(year);
+  for (const file of ["index.html", "firework.html", "manifest.json"]) {
+    const full = path.join(DIST, file);
+    if (!fs.existsSync(full)) continue;
+    const text = fs.readFileSync(full, "utf8").replace(/\b2027\b/g, String(year)).replace(/Đinh Mùi/g, canChi);
+    fs.writeFileSync(full, text);
+  }
+  return `${canChi} ${year}`;
+}
+
 async function main() {
   console.log("Building dist/ ...");
   fs.rmSync(DIST, { recursive: true, force: true });
@@ -165,6 +195,8 @@ async function main() {
       jsCount++;
     }
   });
+
+  console.log(`Year stamped: ${stampYear()}`);
 
   let htmlCount = 0;
   for (const htmlFile of ["index.html", "firework.html"]) {

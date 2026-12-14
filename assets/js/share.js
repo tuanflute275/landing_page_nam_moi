@@ -1,28 +1,36 @@
 /**
- * share.js — Tạo lời chúc riêng & Chia sẻ
- * Mở panel từ menu cài đặt → nhập tên → sinh link ?to=Tên → copy / Web Share API
+ * share.js — Panel "Tạo thiệp chúc Tết", 2 bước:
+ * 1. Nhập tên người nhận (+ tên mình, ảnh tuỳ chọn) → bấm "Tạo thiệp".
+ * 2. Link, mã QR và thiệp ảnh được tạo cùng lúc từ cùng một tên → "Gửi ngay" / copy / tải.
+ * Sửa thông tin sau khi đã tạo thì ẩn kết quả cũ để không gửi nhầm bản lệch tên.
  */
 document.addEventListener("DOMContentLoaded", function () {
   "use strict";
 
-  var overlay    = document.getElementById("share-overlay");
-  var panel      = document.getElementById("share-panel");
-  var openBtn    = document.getElementById("open-share-panel");
-  var closeBtn   = document.getElementById("share-close");
-  var nameInput  = document.getElementById("share-name-input");
-  var genBtn     = document.getElementById("share-gen-btn");
-  var resultEl   = document.getElementById("share-result");
-  var linkText   = document.getElementById("share-link-text");
-  var copyBtn    = document.getElementById("share-copy-btn");
-  var nativeBtn  = document.getElementById("share-native-btn");
-  var previewBtn = document.getElementById("share-preview-btn");
-  var copyToast  = document.getElementById("share-copy-toast");
-  var downloadBtn = document.getElementById("share-qr-download-btn");
-  var qrCopyBtn   = document.getElementById("share-qr-copy-btn");
-
+  var overlay = document.getElementById("share-overlay");
   if (!overlay) return;
 
-  /* ---- Helpers ---- */
+  var openBtn = document.getElementById("open-share-panel");
+  var closeBtn = document.getElementById("share-close");
+  var nameInput = document.getElementById("share-name-input");
+  var fromInput = document.getElementById("share-from-input");
+  var genBtn = document.getElementById("share-gen-btn");
+  var staleHint = document.getElementById("share-stale-hint");
+  var resultEl = document.getElementById("share-result");
+  var resultName = document.getElementById("share-result-name");
+  var linkText = document.getElementById("share-link-text");
+  var copyBtn = document.getElementById("share-copy-btn");
+  var sendBtn = document.getElementById("share-native-btn");
+  var previewBtn = document.getElementById("share-preview-btn");
+  var qrBtn = document.getElementById("share-qr-download-btn");
+  var copyToast = document.getElementById("share-copy-toast");
+  var qrContainer = document.getElementById("share-qrcode");
+  var avatarDetails = overlay.querySelector(".share-avatar-details");
+
+  var GEN_LABEL = genBtn.innerHTML;
+  var current = null; // { name, link } của lần tạo gần nhất
+
+  /* ---- Thông báo nhỏ trong panel ---- */
   var DEFAULT_TOAST_HTML = copyToast.innerHTML;
   var toastTimer = null;
 
@@ -31,19 +39,21 @@ document.addEventListener("DOMContentLoaded", function () {
     copyToast.innerHTML = html;
     copyToast.classList.toggle("toast-warning", variant === "warning");
     copyToast.classList.remove("hidden");
-    toastTimer = setTimeout(function () {
-      copyToast.classList.add("hidden");
-      copyToast.classList.remove("toast-warning");
-      copyToast.innerHTML = DEFAULT_TOAST_HTML;
-    }, duration || 2500);
+    toastTimer = setTimeout(resetToast, duration || 2500);
   }
 
-  function getBaseUrl() {
-    return window.location.origin + window.location.pathname;
+  function resetToast() {
+    clearTimeout(toastTimer);
+    copyToast.classList.add("hidden");
+    copyToast.classList.remove("toast-warning");
+    copyToast.innerHTML = DEFAULT_TOAST_HTML;
   }
 
+  /* ---- Link ---- */
   function buildLink(name, avatarId) {
-    var link = getBaseUrl() + "?to=" + encodeURIComponent(name.trim());
+    var link = location.origin + location.pathname + "?to=" + encodeURIComponent(name);
+    var from = fromInput.value.trim();
+    if (from) link += "&from=" + encodeURIComponent(from);
     if (avatarId) link += "&avatar=" + encodeURIComponent(avatarId);
     return link;
   }
@@ -63,82 +73,128 @@ document.addEventListener("DOMContentLoaded", function () {
       });
   }
 
-  function resetToast() {
-    clearTimeout(toastTimer);
-    copyToast.classList.add("hidden");
-    copyToast.classList.remove("toast-warning");
-    copyToast.innerHTML = DEFAULT_TOAST_HTML;
-  }
-
-  function openPanel() {
+  /* ---- Mở / đóng panel ---- */
+  function openPanel(prefill) {
     overlay.classList.remove("hidden");
-    // Reset mỗi lần mở
-    nameInput.value = "";
-    resultEl.classList.add("hidden");
-    resetToast();
+    // Mỗi lần mở là một lượt mới; "Chúc lại" truyền sẵn tên người nhận / người gửi
+    nameInput.value = (prefill && prefill.to) || "";
+    fromInput.value = (prefill && prefill.from) || "";
+    if (avatarDetails) avatarDetails.open = false;
     if (window.AvatarCrop) window.AvatarCrop.reset();
-    setTimeout(function () { nameInput.focus(); }, 150);
+    hideResult();
+    staleHint.classList.add("hidden");
+    staleHint.style.display = "none";
+    genBtn.innerHTML = GEN_LABEL;
+    document.getElementById("share-panel").scrollTop = 0;
+    setTimeout(function () {
+      nameInput.focus();
+    }, 150);
   }
 
   function closePanel() {
     overlay.classList.add("hidden");
-    resultEl.classList.add("hidden");
     resetToast();
   }
 
-  function showResult(name, avatarId) {
-    var link = buildLink(name, avatarId);
-    linkText.textContent = link;
-    resultEl.classList.remove("hidden");
-    resetToast();
+  window.openSharePanel = openPanel;
 
-    // Tự sinh QR Code
-    var qrContainer = document.getElementById("share-qrcode");
-    if (qrContainer) {
-      qrContainer.innerHTML = ""; // Xoá QR cũ
-      try {
-        new QRCode(qrContainer, {
-          text: link,
-          width: 140,
-          height: 140,
-          colorDark: "#3a0c0c",
-          colorLight: "#ffffff",
-          correctLevel: QRCode.CorrectLevel.H
-        });
-      } catch (err) {
-        console.error("Lỗi sinh mã QR: ", err);
-      }
-    }
-
-    // Ẩn nút Web Share nếu API không hỗ trợ
-    nativeBtn.style.display = navigator.share ? "inline-flex" : "none";
-  }
-
-  /* ---- Event: mở panel ---- */
   if (openBtn) {
     openBtn.addEventListener("click", function () {
-      // Đóng settings menu trước
       var menu = document.getElementById("setting-menu");
       if (menu) menu.classList.remove("active");
       openPanel();
     });
   }
-
-  /* ---- Event: đóng panel ---- */
   closeBtn.addEventListener("click", closePanel);
   overlay.addEventListener("click", function (e) {
     if (e.target === overlay) closePanel();
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") closePanel();
+    if (e.key === "Escape" && !overlay.classList.contains("hidden")) closePanel();
   });
 
-  /* ---- Event: tạo link ---- */
+  /* ---- Bước 2: kết quả ---- */
+  // Bước 2 luôn hiện; khi chưa có thiệp thì ở trạng thái chờ, các nút bị khoá
+  var resultButtons = Array.prototype.slice.call(resultEl.querySelectorAll("button"));
+  var previewEl = document.getElementById("card-preview");
+  var PLACEHOLDER_HTML = previewEl.innerHTML;
+  var LINK_PLACEHOLDER = "Link thiệp sẽ hiện ở đây";
+
+  function setReady(ready) {
+    resultEl.classList.toggle("is-empty", !ready);
+    resultButtons.forEach(function (b) {
+      b.disabled = !ready;
+    });
+  }
+
+  function hideResult() {
+    current = null;
+    resultName.textContent = "";
+    linkText.textContent = LINK_PLACEHOLDER;
+    previewEl.innerHTML = PLACEHOLDER_HTML;
+    qrContainer.textContent = "";
+    setReady(false);
+    resetToast();
+  }
+
+  hideResult();
+
+  function renderQr(link) {
+    qrContainer.textContent = "";
+    if (typeof QRCode === "undefined") return;
+    try {
+      new QRCode(qrContainer, {
+        text: link,
+        width: 512,
+        height: 512,
+        colorDark: "#3a0c0c",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.H,
+      });
+    } catch (err) {
+      console.error("Lỗi sinh mã QR: ", err);
+    }
+  }
+
+  function showResult(name, avatarId) {
+    var link = buildLink(name, avatarId);
+    current = { name: name, link: link };
+    resultName.textContent = name;
+    linkText.textContent = link;
+    qrContainer.textContent = ""; // mã QR cỡ lớn chỉ tạo khi bấm "Tải mã QR"
+    if (window.CardGen) window.CardGen.render(name, link);
+    staleHint.classList.add("hidden");
+    staleHint.style.display = "none";
+    genBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> Tạo lại thiệp';
+    setReady(true);
+    resetToast();
+    // Tự cuộn mượt trong panel xuống đầu bước 2 (khung thiệp có kích thước cố định nên không bị nhảy)
+    var panel = document.getElementById("share-panel");
+    var top = resultEl.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop - 12;
+    panel.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  }
+
+  // Đổi thông tin sau khi đã tạo → ẩn kết quả cũ, nhắc tạo lại
+  function markStale() {
+    if (!current) return;
+    hideResult();
+    staleHint.classList.remove("hidden");
+    staleHint.style.display = "";
+  }
+  nameInput.addEventListener("input", markStale);
+  fromInput.addEventListener("input", markStale);
+  var fileInput = document.getElementById("avatar-file-input");
+  var removeBtn = document.getElementById("avatar-remove-btn");
+  if (fileInput) fileInput.addEventListener("change", markStale);
+  if (removeBtn) removeBtn.addEventListener("click", markStale);
+
+  /* ---- Bước 1: Tạo thiệp ---- */
   genBtn.addEventListener("click", function () {
     var name = nameInput.value.trim();
     if (!name) {
       nameInput.classList.add("share-input-error");
       nameInput.placeholder = "⚠️ Hãy nhập tên người nhận!";
+      nameInput.focus();
       setTimeout(function () {
         nameInput.classList.remove("share-input-error");
         nameInput.placeholder = "Ví dụ: Minh, Linh, Anh Tuấn...";
@@ -151,7 +207,6 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
 
-    var originalLabel = genBtn.textContent;
     genBtn.disabled = true;
     genBtn.textContent = "Đang tải ảnh...";
     uploadAvatar(window.AvatarCrop.getCroppedDataUrl())
@@ -161,136 +216,112 @@ document.addEventListener("DOMContentLoaded", function () {
       .catch(function () {
         showResult(name);
         showToast(
-          '<i class="fa-solid fa-triangle-exclamation" style="margin-right: 5px;"></i>Không thể tải ảnh đại diện, đã tạo link không kèm ảnh.',
+          '<i class="fa-solid fa-triangle-exclamation" style="margin-right: 5px;"></i>Không tải được ảnh, đã tạo thiệp không kèm ảnh.',
           "warning",
           3500
         );
       })
       .then(function () {
         genBtn.disabled = false;
-        genBtn.textContent = originalLabel;
       });
   });
 
   nameInput.addEventListener("keydown", function (e) {
     if (e.key === "Enter") genBtn.click();
   });
-
-  /* ---- Event: copy link ---- */
-  copyBtn.addEventListener("click", function () {
-    var link = linkText.textContent;
-    if (!link) return;
-    navigator.clipboard.writeText(link).then(function () {
-      showToast(DEFAULT_TOAST_HTML);
-    }).catch(function () {
-      // Fallback
-      var ta = document.createElement("textarea");
-      ta.value = link;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-      showToast(DEFAULT_TOAST_HTML);
-    });
+  fromInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") genBtn.click();
   });
 
-  /* ---- Event: Web Share API ---- */
-  nativeBtn.addEventListener("click", function () {
-    var name = nameInput.value.trim();
-    var link = linkText.textContent;
-    if (!link) return;
-    navigator.share({
-      title: "🎉 Thiệp Tết 2027 — Chúc mừng năm mới " + name + "!",
-      text: "Mình gửi tặng bạn thiệp chúc Tết 2027 rồi nhé! 🧧🎆",
-      url: link,
-    }).catch(function () { /* user cancelled */ });
-  });
-
-  /* ---- Event: xem trước ---- */
-  previewBtn.addEventListener("click", function () {
-    var link = linkText.textContent;
-    if (link) window.open(link, "_blank");
-  });
-
-  /* ---- Event: Tải ảnh QR ---- */
-  if (downloadBtn) {
-    downloadBtn.addEventListener("click", function () {
-      var qrContainer = document.getElementById("share-qrcode");
-      if (!qrContainer) return;
-      
-      // Tìm thẻ img sinh ra bởi qrcode.js
-      var img = qrContainer.querySelector("img");
-      var canvas = qrContainer.querySelector("canvas");
-      var dataUrl = "";
-      
-      if (img && img.src && img.src.indexOf("data:image") !== -1) {
-        dataUrl = img.src;
-      } else if (canvas) {
-        dataUrl = canvas.toDataURL("image/png");
-      }
-      
-      if (!dataUrl) {
-        alert("Chưa thể sinh ảnh QR. Vui lòng thử lại!");
-        return;
-      }
-      
-      var name = nameInput.value.trim() || "ThiepTet";
-      var a = document.createElement("a");
-      a.href = dataUrl;
-      a.download = "ThiepTet_" + encodeURIComponent(name) + ".png";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    });
+  /* ---- Copy link ---- */
+  function legacyCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch (e) {}
+    document.body.removeChild(ta);
+    return ok;
   }
 
-  /* ---- Event: Sao chép ảnh QR ---- */
-  if (qrCopyBtn) {
-    // Helper convert base64 sang Blob
-    function urlToBlob(dataUrl) {
-      var arr = dataUrl.split(','), mime = arr[0].match(/:(.*?);/)[1],
-          bstr = atob(arr[1]), n = bstr.length, u8arr = new Uint8Array(n);
-      while(n--){
-          u8arr[n] = bstr.charCodeAt(n);
-      }
-      return new Blob([u8arr], {type:mime});
+  function copyLink() {
+    var link = current && current.link;
+    if (!link) return Promise.resolve(false);
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(link).then(
+        function () {
+          return true;
+        },
+        function () {
+          return legacyCopy(link);
+        }
+      );
     }
+    return Promise.resolve(legacyCopy(link));
+  }
 
-    qrCopyBtn.addEventListener("click", function () {
-      var qrContainer = document.getElementById("share-qrcode");
-      if (!qrContainer) return;
+  copyBtn.addEventListener("click", function () {
+    copyLink().then(function (ok) {
+      if (ok) showToast(DEFAULT_TOAST_HTML);
+    });
+  });
 
-      var img = qrContainer.querySelector("img");
-      var canvas = qrContainer.querySelector("canvas");
-      var dataUrl = "";
-
-      if (img && img.src && img.src.indexOf("data:image") !== -1) {
-        dataUrl = img.src;
-      } else if (canvas) {
-        dataUrl = canvas.toDataURL("image/png");
-      }
-
-      if (!dataUrl) {
-        alert("Chưa thể sinh ảnh QR. Vui lòng thử lại!");
-        return;
-      }
-
-      try {
-        var blob = urlToBlob(dataUrl);
-        navigator.clipboard.write([
-          new ClipboardItem({
-            [blob.type]: blob
-          })
-        ]).then(function () {
-          showToast('<i class="fa-solid fa-circle-check" style="margin-right: 5px;"></i>Đã copy ảnh QR vào bộ nhớ tạm!');
-        }).catch(function (err) {
-          console.error("Lỗi ghi clipboard: ", err);
-          alert("Trình duyệt chưa hỗ trợ copy ảnh trực tiếp, vui lòng Tải ảnh QR!");
-        });
-      } catch (err) {
-        console.error("Lỗi copy QR: ", err);
-        alert("Có lỗi xảy ra khi copy ảnh QR!");
+  /* ---- Gửi ngay: điện thoại mở bảng chia sẻ, máy tính thì copy link ---- */
+  sendBtn.addEventListener("click", function () {
+    if (!current) return;
+    var year = window.__tetYear || "";
+    if (navigator.share) {
+      navigator
+        .share({
+          title: "🎉 Thiệp Tết " + year + " gửi " + current.name,
+          text: "Mình gửi tặng bạn thiệp chúc Tết " + year + " nè! 🧧🎆",
+          url: current.link,
+        })
+        .catch(function () {});
+      return;
+    }
+    copyLink().then(function (ok) {
+      if (ok) {
+        showToast(
+          '<i class="fa-solid fa-circle-check" style="margin-right: 5px;"></i>Đã copy link — dán vào Zalo / Messenger để gửi nhé!',
+          null,
+          3500
+        );
       }
     });
-  }
+  });
+
+  /* ---- Xem trước ---- */
+  previewBtn.addEventListener("click", function () {
+    if (current) window.open(current.link, "_blank");
+  });
+
+  /* ---- Tải mã QR ---- */
+  qrBtn.addEventListener("click", function () {
+    if (!current) return;
+    if (!qrContainer.firstChild) renderQr(current.link);
+    var canvas = qrContainer.querySelector("canvas");
+    var img = qrContainer.querySelector("img");
+    var dataUrl = canvas
+      ? canvas.toDataURL("image/png")
+      : img && img.src.indexOf("data:image") === 0
+      ? img.src
+      : "";
+    if (!dataUrl) {
+      showToast("Chưa tạo được mã QR, thử lại nhé!", "warning");
+      return;
+    }
+    var a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = "ma-qr-thiep-tet-" + current.name.replace(/\s+/g, "-") + ".png";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  });
 });

@@ -13,6 +13,50 @@
 <meta name="msapplication-TileImage" content="assets/img/logo.jpg">
 <link href="https://fonts.googleapis.com/css?family=Russo+One" rel="stylesheet"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/meyer-reset/2.0/reset.min.css">
 <link rel="stylesheet" href="./assets/css/fireworkWatch.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Lora:wght@600&display=block" rel="stylesheet">
+<style>
+  /* Màn chờ đồng bộ với màn "Mở Thiệp" của trang chính */
+  .loading-init {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-transform: none;
+    background: radial-gradient(ellipse at 50% 30%, #86130f 0%, #470808 48%, #160303 100%);
+  }
+  .loading-init::before {
+    content: "🎆";
+    font-size: 3.2rem;
+    margin-bottom: 10px;
+    animation: fwPulse 1.6s ease-in-out infinite;
+  }
+  .loading-init__header {
+    font-family: 'Dancing Script', 'Lora', serif;
+    font-size: clamp(2.6rem, 11vw, 4.6rem);
+    font-weight: 700;
+    background: linear-gradient(100deg, #ffd76a 0%, #fff4c2 30%, #ffb627 50%, #fff4c2 70%, #ffd76a 100%);
+    background-size: 220% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    padding: 0 0.2em 0.1em;
+    animation: fwShine 4s linear infinite;
+  }
+  .loading-init__status {
+    font-family: 'Lora', serif;
+    font-size: 0.95rem;
+    letter-spacing: 2px;
+    color: rgba(255, 224, 170, 0.8);
+  }
+  @keyframes fwShine { to { background-position: 220% center; } }
+  @keyframes fwPulse { 50% { transform: scale(1.12); } }
+</style>
 
 </head>
 <body>
@@ -44,7 +88,7 @@
 <!-- App -->
 <div class="container">
 	<div class="loading-init">
-		<div class="loading-init__header">Đang tải</div>
+		<div class="loading-init__header">Pháo Hoa Chào Xuân</div>
 		<div class="loading-init__status">Đang chuẩn bị pháo hoa</div>
 	</div>
 	<div class="stage-container remove">

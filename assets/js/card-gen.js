@@ -1,154 +1,507 @@
 /**
- * card-gen.js — Tạo thiệp hình ảnh Tết bằng Canvas, tải về dưới dạng PNG.
+ * card-gen.js — Tạo thiệp hình ảnh Tết bằng Canvas: tải JPG (kèm mã QR mở thiệp online,
+ * tiện in kèm thiệp giấy) hoặc tải video ngắn có hoa rơi để đăng story.
  */
 (function () {
   "use strict";
 
   var W = 800, H = 1120;
+  var VIDEO_SECONDS = 6;
 
   document.addEventListener("DOMContentLoaded", function () {
-    var genBtn = document.getElementById("card-gen-btn");
     var previewEl = document.getElementById("card-preview");
     var downloadBtn = document.getElementById("card-download-btn");
-    var nameInput = document.getElementById("share-name-input");
-    if (!genBtn) return;
+    var videoBtn = document.getElementById("card-video-btn");
+    if (!previewEl || !downloadBtn) return;
 
-    genBtn.addEventListener("click", function () {
-      var name = (nameInput && nameInput.value.trim()) || "Bạn";
-      generateCard(name);
+    function loadImg(src) {
+      return new Promise(function (resolve) {
+        var img = new Image();
+        img.onload = function () {
+          resolve(img);
+        };
+        img.onerror = function () {
+          resolve(null);
+        };
+        img.src = src;
+      });
+    }
+
+    // Ảnh và font tải sẵn một lần; vẽ thiệp khi đã đủ để không bị thiếu hình / sai font
+    var ART = {};
+    var assetsReady = Promise.all([
+      loadImg("assets/img/bg.jpg"),
+      loadImg("assets/img/den_long.png"),
+      loadImg("assets/img/dragon.png"),
+      loadImg("assets/img/hoa_mai.png"),
+      loadImg("assets/img/hoa_dao.png"),
+      document.fonts
+        ? Promise.all([
+            document.fonts.load("700 80px 'Dancing Script'"),
+            document.fonts.load("600 30px 'Lora'"),
+            document.fonts.load("italic 500 28px 'Lora'"),
+          ]).catch(function () {})
+        : null,
+    ]).then(function (r) {
+      ART = { bg: r[0], branch: r[1], lion: r[2], mai: r[3], dao: r[4] };
+    });
+    var petalImgs = [];
+    assetsReady.then(function () {
+      petalImgs = [ART.mai, ART.dao].filter(Boolean);
     });
 
-    function generateCard(name) {
+    var lastCard = null;
+    var lastName = "";
+    var lastUrl = "";
+    var renderSeq = 0;
+
+    function showLoading() {
+      previewEl.textContent = "";
+      var box = document.createElement("div");
+      box.className = "card-placeholder card-loading";
+      var spin = document.createElement("span");
+      spin.className = "card-spinner";
+      var txt = document.createElement("span");
+      txt.textContent = "Đang vẽ thiệp...";
+      box.appendChild(spin);
+      box.appendChild(txt);
+      previewEl.appendChild(box);
+    }
+
+    function showPreview(url, name) {
+      previewEl.textContent = "";
+      var img = document.createElement("img");
+      img.src = url;
+      img.alt = "Thiệp Tết gửi " + name;
+      img.className = "card-preview-img";
+      previewEl.appendChild(img);
+    }
+
+    // Gọi từ share.js khi bấm "Tạo thiệp": dùng đúng tên + link vừa tạo để thiệp và link luôn khớp.
+    // Vẽ lùi lại một nhịp (sau khi panel cuộn xong) và nén JPG bất đồng bộ để nút bấm không bị khựng.
+    window.CardGen = {
+      render: function (name, link) {
+        var seq = ++renderSeq;
+        lastName = name;
+        lastCard = null;
+        showLoading();
+        if (videoBtn) videoBtn.classList.toggle("hidden", !canRecord());
+        assetsReady.then(function () {
+          setTimeout(function () {
+            if (seq !== renderSeq) return; // đã bấm tạo thiệp khác trong lúc chờ
+            var card = generateCard(name, link);
+            // Thiệp phủ kín nền, không có vùng trong suốt nên xuất JPG được (nhẹ hơn PNG nhiều)
+            var done = function (url) {
+              if (seq !== renderSeq) return;
+              if (lastUrl.indexOf("blob:") === 0) URL.revokeObjectURL(lastUrl);
+              lastUrl = url;
+              lastCard = card;
+              showPreview(url, name);
+            };
+            if (card.toBlob) {
+              card.toBlob(
+                function (blob) {
+                  done(blob ? URL.createObjectURL(blob) : card.toDataURL("image/jpeg", 0.92));
+                },
+                "image/jpeg",
+                0.92
+              );
+            } else {
+              done(card.toDataURL("image/jpeg", 0.92));
+            }
+          }, 380);
+        });
+      },
+    };
+
+    downloadBtn.addEventListener("click", function () {
+      if (!lastCard || !lastUrl) {
+        if (window.showToast) window.showToast("Thiệp đang được vẽ, đợi chút nhé!");
+        return;
+      }
+      var a = document.createElement("a");
+      a.download = "thiep-tet-" + lastName.replace(/\s+/g, "-") + ".jpg";
+      a.href = lastUrl;
+      a.click();
+      if (window.showToast) window.showToast("Đã tải thiệp thành công!");
+    });
+
+    if (videoBtn) {
+      videoBtn.addEventListener("click", function () {
+        if (!lastCard || videoBtn.disabled) return;
+        recordVideo(lastCard, lastName);
+      });
+    }
+
+    function qrCanvas(text) {
+      if (typeof QRCode === "undefined") return null;
+      var holder = document.createElement("div");
+      try {
+        new QRCode(holder, {
+          text: text,
+          width: 256,
+          height: 256,
+          colorDark: "#3a0c0c",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M,
+        });
+      } catch (e) {
+        return null;
+      }
+      return holder.querySelector("canvas");
+    }
+
+    function goldFill(ctx, top, bottom) {
+      var g = ctx.createLinearGradient(0, top, 0, bottom);
+      g.addColorStop(0, "#fff6cc");
+      g.addColorStop(0.45, "#ffd76a");
+      g.addColorStop(1, "#d9962b");
+      return g;
+    }
+
+    // Chữ vàng ánh kim có quầng sáng
+    function goldText(ctx, text, x, y, size, font) {
+      ctx.save();
+      ctx.font = font;
+      ctx.shadowColor = "rgba(255, 190, 60, 0.55)";
+      ctx.shadowBlur = size * 0.35;
+      ctx.fillStyle = goldFill(ctx, y - size * 0.8, y + size * 0.15);
+      ctx.fillText(text, x, y);
+      ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 3;
+      ctx.fillText(text, x, y);
+      ctx.restore();
+    }
+
+    // Thu nhỏ cỡ chữ đến khi vừa chiều rộng cho phép
+    function fitFont(ctx, text, maxW, size, minSize, tpl) {
+      for (; size > minSize; size -= 2) {
+        ctx.font = tpl(size);
+        if (ctx.measureText(text).width <= maxW) break;
+      }
+      ctx.font = tpl(size);
+      return size;
+    }
+
+    function drawCover(ctx, img, w, h) {
+      var s = Math.max(w / img.width, h / img.height);
+      var sw = w / s, sh = h / s;
+      ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, w, h);
+    }
+
+    function sunburst(ctx, cx, cy, r) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      var rays = 40;
+      for (var i = 0; i < rays; i++) {
+        var a = (i / rays) * Math.PI * 2;
+        var g = ctx.createLinearGradient(0, 0, Math.cos(a) * r, Math.sin(a) * r);
+        g.addColorStop(0, "rgba(255, 215, 106, 0.16)");
+        g.addColorStop(1, "rgba(255, 215, 106, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, r, a - 0.035, a + 0.035);
+        ctx.closePath();
+        ctx.fill();
+      }
+      var glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.6);
+      glow.addColorStop(0, "rgba(255, 190, 80, 0.32)");
+      glow.addColorStop(1, "rgba(255, 190, 80, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function ornamentLine(ctx, cx, y, half) {
+      ctx.save();
+      var gl = ctx.createLinearGradient(cx - half, 0, cx - 18, 0);
+      gl.addColorStop(0, "rgba(255, 215, 106, 0)");
+      gl.addColorStop(1, "rgba(255, 215, 106, 0.85)");
+      ctx.fillStyle = gl;
+      ctx.fillRect(cx - half, y - 1, half - 18, 2);
+      var gr = ctx.createLinearGradient(cx + 18, 0, cx + half, 0);
+      gr.addColorStop(0, "rgba(255, 215, 106, 0.85)");
+      gr.addColorStop(1, "rgba(255, 215, 106, 0)");
+      ctx.fillStyle = gr;
+      ctx.fillRect(cx + 18, y - 1, half - 18, 2);
+      ctx.translate(cx, y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = "#ffd76a";
+      ctx.fillRect(-6, -6, 12, 12);
+      ctx.restore();
+    }
+
+    function cornerOrnament(ctx, x, y, sx, sy) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(sx, sy);
+      ctx.strokeStyle = "#ffd76a";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 46);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(46, 0);
+      ctx.stroke();
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(10, 30);
+      ctx.lineTo(10, 10);
+      ctx.lineTo(30, 10);
+      ctx.stroke();
+      ctx.fillStyle = "#ffd76a";
+      ctx.beginPath();
+      ctx.arc(10, 10, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function generateCard(name, link) {
+      var year = String(window.__tetYear || 2027);
+      var canChi = window.__canChi || "Đinh Mùi";
       var canvas = document.createElement("canvas");
       canvas.width = W;
       canvas.height = H;
       var ctx = canvas.getContext("2d");
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
 
-      // Background gradient
-      var grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, "#8B0000");
-      grad.addColorStop(0.5, "#B22222");
-      grad.addColorStop(1, "#8B0000");
-      ctx.fillStyle = grad;
+      // Nền: ảnh hoạ tiết đỏ của trang, phủ lớp tối dần ra mép để chữ nổi
+      if (ART.bg) {
+        drawCover(ctx, ART.bg, W, H);
+      } else {
+        ctx.fillStyle = "#8b0000";
+        ctx.fillRect(0, 0, W, H);
+      }
+      var vg = ctx.createRadialGradient(W / 2, H * 0.42, 80, W / 2, H * 0.5, H * 0.75);
+      vg.addColorStop(0, "rgba(120, 12, 10, 0.35)");
+      vg.addColorStop(0.6, "rgba(70, 6, 6, 0.72)");
+      vg.addColorStop(1, "rgba(22, 2, 2, 0.92)");
+      ctx.fillStyle = vg;
       ctx.fillRect(0, 0, W, H);
 
-      // Decorative border
-      ctx.strokeStyle = "#FFD700";
-      ctx.lineWidth = 6;
-      ctx.strokeRect(30, 30, W - 60, H - 60);
-      ctx.strokeStyle = "rgba(255,215,0,0.4)";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(45, 45, W - 90, H - 90);
+      sunburst(ctx, W / 2, 300, 460);
 
-      // Corner decorations
-      drawCorner(ctx, 50, 50);
-      drawCorner(ctx, W - 50, 50);
-      drawCorner(ctx, 50, H - 50);
-      drawCorner(ctx, W - 50, H - 50);
-
-      // Cherry blossom decorations
-      drawBlossoms(ctx);
-
-      // Title
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#FFD700";
-      ctx.font = "bold 72px 'Dancing Script', Georgia, serif";
-      ctx.shadowColor = "rgba(0,0,0,0.5)";
-      ctx.shadowBlur = 10;
-      ctx.fillText("Chúc Mừng", W / 2, 200);
-      ctx.fillText("Năm Mới", W / 2, 290);
-      ctx.shadowBlur = 0;
-
-      // Year
-      ctx.font = "bold 120px 'Dancing Script', Georgia, serif";
-      ctx.fillStyle = "#FFD700";
-      ctx.shadowColor = "rgba(255,215,0,0.3)";
-      ctx.shadowBlur = 20;
-      ctx.fillText("2027", W / 2, 450);
-      ctx.shadowBlur = 0;
-
-      // Lantern emoji
-      ctx.font = "80px serif";
-      ctx.fillText("🏮", W / 2 - 150, 440);
-      ctx.fillText("🏮", W / 2 + 150, 440);
-
-      // Divider
-      ctx.strokeStyle = "rgba(255,215,0,0.5)";
+      // Khung viền vàng kép + hoa văn góc
+      ctx.strokeStyle = "rgba(255, 215, 106, 0.9)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(24, 24, W - 48, H - 48);
+      ctx.strokeStyle = "rgba(255, 215, 106, 0.35)";
       ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(200, 520);
-      ctx.lineTo(W - 200, 520);
-      ctx.stroke();
+      ctx.strokeRect(36, 36, W - 72, H - 72);
+      cornerOrnament(ctx, 46, H - 46, 1, -1);
+      cornerOrnament(ctx, W - 46, H - 46, -1, -1);
 
-      // Greeting
-      ctx.font = "32px 'Lora', Georgia, serif";
-      ctx.fillStyle = "#FFF5E1";
-      ctx.shadowColor = "rgba(0,0,0,0.3)";
-      ctx.shadowBlur = 5;
-      ctx.fillText("Kính gửi: " + truncate(name, 20), W / 2, 600);
+      // Cánh hoa rải nhẹ quanh mép
+      var spots = [[90, 470, 26], [712, 520, 22], [70, 700, 20], [735, 760, 28], [690, 300, 18], [330, 905, 20], [470, 975, 16], [395, 1045, 22]];
+      spots.forEach(function (p, i) {
+        var img = i % 2 ? ART.dao : ART.mai;
+        if (!img) return;
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ctx.translate(p[0], p[1]);
+        ctx.rotate(i * 0.9);
+        ctx.drawImage(img, -p[2], -p[2], p[2] * 2, p[2] * 2);
+        ctx.restore();
+      });
+
+      // Cành đào treo đèn lồng ở hai góc trên (vắt qua khung)
+      if (ART.branch) {
+        var bw = 290, bh = (bw * ART.branch.height) / ART.branch.width;
+        ctx.save();
+        ctx.drawImage(ART.branch, -14, -10, bw, bh);
+        ctx.translate(W + 14, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(ART.branch, 0, -10, bw, bh);
+        ctx.restore();
+      } else {
+        cornerOrnament(ctx, 46, 46, 1, 1);
+        cornerOrnament(ctx, W - 46, 46, -1, 1);
+      }
+
+      // Tiêu đề
+      ctx.font = "600 20px 'Lora', Georgia, serif";
+      ctx.fillStyle = "rgba(255, 220, 150, 0.85)";
+      ctx.save();
+      if ("letterSpacing" in ctx) ctx.letterSpacing = "8px";
+      ctx.fillText("THIỆP CHÚC XUÂN", W / 2, 226);
+      ctx.restore();
+      goldText(ctx, "Chúc Mừng", W / 2, 300, 64, "700 64px 'Dancing Script', Georgia, serif");
+      goldText(ctx, "Năm Mới", W / 2, 408, 118, "700 118px 'Dancing Script', Georgia, serif");
+
+      ctx.font = "600 28px 'Lora', Georgia, serif";
+      ctx.fillStyle = "#ffe2a8";
+      ctx.fillText("Xuân " + canChi + " · " + year, W / 2, 470);
+      ornamentLine(ctx, W / 2, 505, 210);
+
+      // Người nhận
+      ctx.font = "italic 500 24px 'Lora', Georgia, serif";
+      ctx.fillStyle = "rgba(255, 235, 210, 0.8)";
+      ctx.fillText("Thân gửi", W / 2, 560);
+      var nameSize = fitFont(ctx, name, W - 200, 84, 40, function (s) {
+        return "700 " + s + "px 'Dancing Script', Georgia, serif";
+      });
+      goldText(ctx, name, W / 2, 640, nameSize, ctx.font);
+
+      // Lời chúc
+      ctx.font = "italic 500 26px 'Lora', Georgia, serif";
+      ctx.fillStyle = "#fdf1de";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.6)";
+      ctx.shadowBlur = 6;
+      ["Chúc bạn năm mới an khang thịnh vượng,", "vạn sự như ý, tài lộc đầy nhà,", "sức khoẻ dồi dào, hạnh phúc tràn đầy."].forEach(
+        function (line, i) {
+          ctx.fillText(line, W / 2, 712 + i * 40);
+        }
+      );
       ctx.shadowBlur = 0;
 
-      // Wish text
-      ctx.font = "26px 'Lora', Georgia, serif";
-      ctx.fillStyle = "rgba(255,245,225,0.9)";
-      var lines = [
-        "Chúc bạn năm mới an khang thịnh vượng,",
-        "vạn sự như ý, tài lộc đầy nhà.",
-        "Sức khỏe dồi dào, hạnh phúc tràn đầy.",
-      ];
-      for (var i = 0; i < lines.length; i++) {
-        ctx.fillText(lines[i], W / 2, 680 + i * 45);
+      // Lân góc dưới trái
+      if (ART.lion) {
+        var lw = 175, lh = (lw * ART.lion.height) / ART.lion.width;
+        // Bóng đổ vẽ bằng một vệt elip mờ thay cho shadowBlur trên ảnh (rất chậm)
+        var sh = ctx.createRadialGradient(52 + lw / 2, H - 46, 4, 52 + lw / 2, H - 46, lw * 0.55);
+        sh.addColorStop(0, "rgba(0,0,0,0.45)");
+        sh.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = sh;
+        ctx.fillRect(52 - 20, H - 90, lw + 40, 70);
+        ctx.drawImage(ART.lion, 52, H - 40 - lh, lw, lh);
       }
 
-      // Footer
-      ctx.font = "italic 22px 'Lora', Georgia, serif";
-      ctx.fillStyle = "rgba(255,215,0,0.7)";
-      ctx.fillText("— Đinh Mùi 2027 —", W / 2, 920);
+      // Mã QR góc dưới phải — in thiệp giấy thì người nhận quét để xem bản có nhạc, pháo hoa
+      var qr = qrCanvas(link);
+      if (qr) {
+        var bs = 168, bx = W - 70 - bs, by = H - 92 - bs;
+        ctx.save();
+        ctx.shadowColor = "rgba(0,0,0,0.5)";
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = "#ffffff";
+        roundRect(ctx, bx, by, bs, bs, 14);
+        ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = "#ffd76a";
+        ctx.lineWidth = 3;
+        roundRect(ctx, bx - 5, by - 5, bs + 10, bs + 10, 18);
+        ctx.stroke();
+        ctx.drawImage(qr, bx + 12, by + 12, bs - 24, bs - 24);
+        ctx.font = "600 17px 'Lora', Georgia, serif";
+        ctx.fillStyle = "#ffe2a8";
+        ctx.fillText("Quét để mở thiệp", bx + bs / 2, by + bs + 32);
+      }
 
-      // Bottom blossom
-      ctx.font = "50px serif";
-      ctx.fillText("🌸", W / 2 - 60, 1010);
-      ctx.fillText("🌼", W / 2, 1000);
-      ctx.fillText("🌸", W / 2 + 60, 1010);
+      return canvas;
+    }
 
-      // Show preview
-      var dataUrl = canvas.toDataURL("image/png");
-      previewEl.innerHTML = '<img src="' + dataUrl + '" alt="Thiệp Tết" class="card-preview-img" />';
-      previewEl.classList.remove("hidden");
-      downloadBtn.classList.remove("hidden");
+    function canRecord() {
+      return !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && pickMime());
+    }
 
-      downloadBtn.onclick = function () {
-        var link = document.createElement("a");
-        link.download = "thiep-tet-" + name.replace(/\s+/g, "-") + ".png";
-        link.href = dataUrl;
-        link.click();
-        if (window.showToast) window.showToast("Đã tải thiệp thành công!");
+    function pickMime() {
+      if (!window.MediaRecorder) return "";
+      var types = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+      for (var i = 0; i < types.length; i++) {
+        if (MediaRecorder.isTypeSupported(types[i])) return types[i];
+      }
+      return "";
+    }
+
+    // Quay video: thiệp phóng nhẹ, hoa mai đào rơi, vệt sáng quét qua tiêu đề
+    function recordVideo(card, name) {
+      var mime = pickMime();
+      var canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      var ctx = canvas.getContext("2d");
+      var petals = [];
+      for (var i = 0; i < 22; i++) {
+        petals.push({
+          x: Math.random() * W,
+          y: Math.random() * -H,
+          s: 22 + Math.random() * 26,
+          v: 2 + Math.random() * 3,
+          r: Math.random() * Math.PI,
+          vr: (Math.random() - 0.5) * 0.06,
+          img: petalImgs[i % 2],
+        });
+      }
+
+      var stream = canvas.captureStream(30);
+      var recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4000000 });
+      var chunks = [];
+      recorder.ondataavailable = function (e) {
+        if (e.data && e.data.size) chunks.push(e.data);
       };
+      recorder.onstop = function () {
+        var blob = new Blob(chunks, { type: mime.split(";")[0] });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "thiep-tet-" + name.replace(/\s+/g, "-") + (mime.indexOf("mp4") !== -1 ? ".mp4" : ".webm");
+        a.click();
+        setTimeout(function () {
+          URL.revokeObjectURL(a.href);
+        }, 5000);
+        videoBtn.disabled = false;
+        videoBtn.innerHTML = '<i class="fa-solid fa-film"></i> Tải video';
+        if (window.showToast) window.showToast("Đã tải video thiệp!");
+      };
+
+      videoBtn.disabled = true;
+      videoBtn.textContent = "Đang quay... 0%";
+      var start = performance.now();
+      var total = VIDEO_SECONDS * 1000;
+      recorder.start();
+
+      (function frame(now) {
+        var t = Math.min(1, (now - start) / total);
+        var zoom = 1 + t * 0.05;
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.scale(zoom, zoom);
+        ctx.drawImage(card, -W / 2, -H / 2);
+        ctx.restore();
+
+        // Vệt sáng quét chéo qua phần tiêu đề
+        var sx = -300 + ((now - start) % 2500) / 2500 * (W + 600);
+        var g = ctx.createLinearGradient(sx - 120, 0, sx + 120, 0);
+        g.addColorStop(0, "rgba(255,255,255,0)");
+        g.addColorStop(0.5, "rgba(255,240,200,0.28)");
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 120, W, 360);
+
+        petals.forEach(function (p) {
+          p.y += p.v;
+          p.x += Math.sin((now + p.s * 50) / 600) * 0.8;
+          p.r += p.vr;
+          if (p.y > H + 40) {
+            p.y = -40;
+            p.x = Math.random() * W;
+          }
+          if (!p.img || !p.img.complete || !p.img.naturalWidth) return;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.r);
+          ctx.drawImage(p.img, -p.s / 2, -p.s / 2, p.s, p.s);
+          ctx.restore();
+        });
+
+        videoBtn.textContent = "Đang quay... " + Math.round(t * 100) + "%";
+        if (t < 1) requestAnimationFrame(frame);
+        else recorder.stop();
+      })(start);
     }
 
-    function drawCorner(ctx, x, y) {
-      ctx.fillStyle = "#FFD700";
+    function roundRect(ctx, x, y, w, h, r) {
       ctx.beginPath();
-      ctx.arc(x, y, 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "rgba(255,215,0,0.3)";
-      ctx.beginPath();
-      ctx.arc(x, y, 15, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
     }
 
-    function drawBlossoms(ctx) {
-      ctx.globalAlpha = 0.15;
-      ctx.font = "40px serif";
-      var positions = [[80, 150], [720, 180], [100, 850], [700, 900], [150, 500], [650, 550]];
-      for (var i = 0; i < positions.length; i++) {
-        ctx.fillText("🌸", positions[i][0], positions[i][1]);
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    function truncate(str, max) {
-      return str.length > max ? str.substring(0, max) + "..." : str;
-    }
   });
 })();
