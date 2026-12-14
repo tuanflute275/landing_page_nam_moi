@@ -274,3 +274,104 @@ th {
     font-size: 1.1rem;
   }
 }
+
+/* ---- Sổ lưu bút: duyệt / xoá lời chúc ---- */
+.wish-admin {
+  margin: 18px 0 22px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: rgba(30, 8, 8, 0.6);
+  border: 1px solid rgba(255, 180, 100, 0.2);
+}
+
+.wish-admin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wish-admin-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.wish-admin-count {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.wish-admin-reload,
+.wish-admin-del {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.85);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.wish-admin-del {
+  flex-shrink: 0;
+  border-color: rgba(255, 110, 110, 0.45);
+  color: #ff9a9a;
+}
+
+.wish-admin-del:hover {
+  background: rgba(255, 90, 90, 0.18);
+}
+
+.wish-admin-del:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.wish-admin-hint {
+  margin: 8px 0 12px;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.wish-admin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.wish-admin-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.wish-admin-body {
+  min-width: 0;
+}
+
+.wish-admin-msg {
+  margin: 0;
+  font-size: 0.88rem;
+  word-break: break-word;
+}
+
+.wish-admin-meta {
+  font-size: 0.72rem;
+  color: rgba(255, 215, 106, 0.75);
+}
+
+.wish-admin-empty {
+  justify-content: center !important;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.5);
+}

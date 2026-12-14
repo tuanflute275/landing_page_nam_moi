@@ -99,7 +99,7 @@
           if (lMonth < 0) {
             mName += " (nhuận)";
           }
-          lunarText = `Hôm nay: ngày ${sDay}/${sMonth} (Dương lịch) — ngày ${lDay} tháng ${mName} (Âm lịch)`;
+          lunarText = `Hôm nay ${sDay}/${sMonth} · ${lDay} tháng ${mName} âm lịch`;
         } catch (err) {
           console.error("Error calculating lunar date:", err);
           lunarText = "Không thể tính lịch âm";
@@ -176,22 +176,33 @@
           .add(i, 3)
       );
     },
-    plural: function (t) {
-      let n = e.period;
-      return (
-        String(n[t]).length <= 1 && (n[t] = "0" + n[t]),
-        Number(n[t]) > 1
-          ? n[t] + " " + t
-          : n[t] + " " + t.substr(0, t.length - 1)
-      );
+    // Đồng hồ lật số: mỗi ô dựng một lần, chỉ đổi DOM (và chạy hiệu ứng lật) khi số thay đổi
+    flipSet: function (el, value, label) {
+      if (!el._num) {
+        el.innerHTML =
+          '<div class="flip-card"><span class="flip-num"></span></div>' +
+          '<div class="flip-label">' + label + "</div>";
+        el._card = el.querySelector(".flip-card");
+        el._num = el.querySelector(".flip-num");
+      }
+      let str = String(value).padStart(2, "0");
+      if (el._val === str) return;
+      el._num.textContent = str;
+      if (el._val !== undefined) {
+        el._card.classList.remove("flip-go");
+        void el._card.offsetWidth;
+        el._card.classList.add("flip-go");
+      }
+      el._val = str;
     },
     render: function () {
-      (e.controls.seconds.innerHTML = e.plural("seconds")),
-        (e.controls.minutes.innerHTML = e.plural("minutes")),
-        (e.controls.hours.innerHTML = e.plural("hours")),
-        (e.controls.days.innerHTML = e.plural("days")),
-        e.checkArrival(),
-        requestAnimationFrame(e.render);
+      let p = e.period;
+      e.flipSet(e.controls.days, p.days, "Ngày");
+      e.flipSet(e.controls.hours, p.hours, "Giờ");
+      e.flipSet(e.controls.minutes, p.minutes, "Phút");
+      e.flipSet(e.controls.seconds, p.seconds, "Giây");
+      e.checkArrival();
+      requestAnimationFrame(e.render);
     },
     checkArrival: function () {
       if (window.__newYearArrived) return;

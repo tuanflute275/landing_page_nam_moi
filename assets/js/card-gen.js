@@ -79,8 +79,13 @@
 
     // Gọi từ share.js khi bấm "Tạo thiệp": dùng đúng tên + link vừa tạo để thiệp và link luôn khớp.
     // Vẽ lùi lại một nhịp (sau khi panel cuộn xong) và nén JPG bất đồng bộ để nút bấm không bị khựng.
+    var theme = "red";
+    var lastArgs = null;
+
     window.CardGen = {
-      render: function (name, link) {
+      render: function (name, link, opts) {
+        opts = opts || {};
+        lastArgs = { name: name, link: link, rel: opts.rel };
         var seq = ++renderSeq;
         lastName = name;
         lastCard = null;
@@ -89,7 +94,7 @@
         assetsReady.then(function () {
           setTimeout(function () {
             if (seq !== renderSeq) return; // đã bấm tạo thiệp khác trong lúc chờ
-            var card = generateCard(name, link);
+            var card = generateCard(name, link, { theme: theme, rel: opts.rel });
             // Thiệp phủ kín nền, không có vùng trong suốt nên xuất JPG được (nhẹ hơn PNG nhiều)
             var done = function (url) {
               if (seq !== renderSeq) return;
@@ -113,6 +118,17 @@
         });
       },
     };
+
+    // Đổi mẫu thiệp: vẽ lại với cùng tên + link
+    document.querySelectorAll(".card-theme").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        theme = btn.getAttribute("data-theme") || "red";
+        document.querySelectorAll(".card-theme").forEach(function (b) {
+          b.classList.toggle("active", b === btn);
+        });
+        if (lastArgs) window.CardGen.render(lastArgs.name, lastArgs.link, { rel: lastArgs.rel });
+      });
+    });
 
     downloadBtn.addEventListener("click", function () {
       if (!lastCard || !lastUrl) {
@@ -151,11 +167,91 @@
       return holder.querySelector("canvas");
     }
 
+    // Ba mẫu thiệp: màu nền, chữ tiêu đề (dải 3 màu), viền/hoạ tiết, chữ thường
+    var THEMES = {
+      red: {
+        bg: "image",
+        base: ["#8b0000", "#8b0000"],
+        vig: ["rgba(120, 12, 10, 0.35)", "rgba(70, 6, 6, 0.72)", "rgba(22, 2, 2, 0.92)"],
+        gold: ["#fff6cc", "#ffd76a", "#d9962b"],
+        glow: "rgba(255, 190, 60, 0.55)",
+        shadow2: "rgba(0, 0, 0, 0.45)",
+        ray: "255, 215, 106",
+        accent: "#ffd76a",
+        kicker: "rgba(255, 220, 150, 0.85)",
+        sub: "#ffe2a8",
+        salute: "rgba(255, 235, 210, 0.8)",
+        ink: "#fdf1de",
+        inkShadow: "rgba(0, 0, 0, 0.6)",
+      },
+      pink: {
+        bg: "gradient",
+        base: ["#fff3f6", "#f6a5bd"],
+        vig: ["rgba(255, 255, 255, 0)", "rgba(255, 170, 195, 0.12)", "rgba(150, 30, 75, 0.38)"],
+        gold: ["#ff7aa2", "#d81b60", "#8e0e3c"],
+        glow: "rgba(255, 120, 160, 0.4)",
+        shadow2: "rgba(120, 0, 40, 0.2)",
+        ray: "216, 27, 96",
+        accent: "#c2185b",
+        kicker: "rgba(140, 20, 60, 0.8)",
+        sub: "#a3154a",
+        salute: "rgba(120, 20, 50, 0.75)",
+        ink: "#5a0f2b",
+        inkShadow: "rgba(255, 255, 255, 0.7)",
+      },
+      night: {
+        bg: "night",
+        base: ["#1b2a5c", "#05081a"],
+        vig: ["rgba(30, 40, 90, 0)", "rgba(10, 15, 40, 0.35)", "rgba(2, 4, 12, 0.85)"],
+        gold: ["#fff6cc", "#ffd76a", "#d9962b"],
+        glow: "rgba(255, 200, 90, 0.55)",
+        shadow2: "rgba(0, 0, 0, 0.5)",
+        ray: "255, 215, 106",
+        accent: "#ffd76a",
+        kicker: "rgba(255, 220, 150, 0.85)",
+        sub: "#ffe2a8",
+        salute: "rgba(220, 225, 255, 0.8)",
+        ink: "#eef1ff",
+        inkShadow: "rgba(0, 0, 0, 0.6)",
+      },
+    };
+    var T = THEMES.red;
+
+    function drawBackground(ctx) {
+      if (T.bg === "image" && ART.bg) {
+        drawCover(ctx, ART.bg, W, H);
+      } else if (T.bg === "night") {
+        var g = ctx.createRadialGradient(W / 2, H * 0.35, 40, W / 2, H * 0.5, H * 0.8);
+        g.addColorStop(0, T.base[0]);
+        g.addColorStop(1, T.base[1]);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+        // Sao trời cố định (giả ngẫu nhiên) để mỗi lần vẽ giống nhau
+        var seed = 7;
+        var rnd = function () {
+          seed = (seed * 9301 + 49297) % 233280;
+          return seed / 233280;
+        };
+        for (var i = 0; i < 120; i++) {
+          ctx.fillStyle = "rgba(255, 245, 220," + (0.25 + rnd() * 0.6) + ")";
+          ctx.beginPath();
+          ctx.arc(rnd() * W, rnd() * H * 0.75, rnd() * 1.6 + 0.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        var lg = ctx.createLinearGradient(0, 0, 0, H);
+        lg.addColorStop(0, T.base[0]);
+        lg.addColorStop(1, T.base[1]);
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+
     function goldFill(ctx, top, bottom) {
       var g = ctx.createLinearGradient(0, top, 0, bottom);
-      g.addColorStop(0, "#fff6cc");
-      g.addColorStop(0.45, "#ffd76a");
-      g.addColorStop(1, "#d9962b");
+      g.addColorStop(0, T.gold[0]);
+      g.addColorStop(0.45, T.gold[1]);
+      g.addColorStop(1, T.gold[2]);
       return g;
     }
 
@@ -163,11 +259,11 @@
     function goldText(ctx, text, x, y, size, font) {
       ctx.save();
       ctx.font = font;
-      ctx.shadowColor = "rgba(255, 190, 60, 0.55)";
+      ctx.shadowColor = T.glow;
       ctx.shadowBlur = size * 0.35;
       ctx.fillStyle = goldFill(ctx, y - size * 0.8, y + size * 0.15);
       ctx.fillText(text, x, y);
-      ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+      ctx.shadowColor = T.shadow2;
       ctx.shadowBlur = 6;
       ctx.shadowOffsetY = 3;
       ctx.fillText(text, x, y);
@@ -197,8 +293,8 @@
       for (var i = 0; i < rays; i++) {
         var a = (i / rays) * Math.PI * 2;
         var g = ctx.createLinearGradient(0, 0, Math.cos(a) * r, Math.sin(a) * r);
-        g.addColorStop(0, "rgba(255, 215, 106, 0.16)");
-        g.addColorStop(1, "rgba(255, 215, 106, 0)");
+        g.addColorStop(0, "rgba(" + T.ray + ", 0.16)");
+        g.addColorStop(1, "rgba(" + T.ray + ", 0)");
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.moveTo(0, 0);
@@ -207,8 +303,8 @@
         ctx.fill();
       }
       var glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.6);
-      glow.addColorStop(0, "rgba(255, 190, 80, 0.32)");
-      glow.addColorStop(1, "rgba(255, 190, 80, 0)");
+      glow.addColorStop(0, "rgba(" + T.ray + ", 0.26)");
+      glow.addColorStop(1, "rgba(" + T.ray + ", 0)");
       ctx.fillStyle = glow;
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.6, 0, Math.PI * 2);
@@ -219,18 +315,18 @@
     function ornamentLine(ctx, cx, y, half) {
       ctx.save();
       var gl = ctx.createLinearGradient(cx - half, 0, cx - 18, 0);
-      gl.addColorStop(0, "rgba(255, 215, 106, 0)");
-      gl.addColorStop(1, "rgba(255, 215, 106, 0.85)");
+      gl.addColorStop(0, "rgba(" + T.ray + ", 0)");
+      gl.addColorStop(1, "rgba(" + T.ray + ", 0.85)");
       ctx.fillStyle = gl;
       ctx.fillRect(cx - half, y - 1, half - 18, 2);
       var gr = ctx.createLinearGradient(cx + 18, 0, cx + half, 0);
-      gr.addColorStop(0, "rgba(255, 215, 106, 0.85)");
-      gr.addColorStop(1, "rgba(255, 215, 106, 0)");
+      gr.addColorStop(0, "rgba(" + T.ray + ", 0.85)");
+      gr.addColorStop(1, "rgba(" + T.ray + ", 0)");
       ctx.fillStyle = gr;
       ctx.fillRect(cx + 18, y - 1, half - 18, 2);
       ctx.translate(cx, y);
       ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = "#ffd76a";
+      ctx.fillStyle = T.accent;
       ctx.fillRect(-6, -6, 12, 12);
       ctx.restore();
     }
@@ -239,7 +335,7 @@
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(sx, sy);
-      ctx.strokeStyle = "#ffd76a";
+      ctx.strokeStyle = T.accent;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(0, 46);
@@ -252,14 +348,17 @@
       ctx.lineTo(10, 10);
       ctx.lineTo(30, 10);
       ctx.stroke();
-      ctx.fillStyle = "#ffd76a";
+      ctx.fillStyle = T.accent;
       ctx.beginPath();
       ctx.arc(10, 10, 4, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    function generateCard(name, link) {
+    function generateCard(name, link, opts) {
+      opts = opts || {};
+      T = THEMES[opts.theme] || THEMES.red;
+      var G = window.TetGreetings;
       var year = String(window.__tetYear || 2027);
       var canChi = window.__canChi || "Đinh Mùi";
       var canvas = document.createElement("canvas");
@@ -269,27 +368,22 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
 
-      // Nền: ảnh hoạ tiết đỏ của trang, phủ lớp tối dần ra mép để chữ nổi
-      if (ART.bg) {
-        drawCover(ctx, ART.bg, W, H);
-      } else {
-        ctx.fillStyle = "#8b0000";
-        ctx.fillRect(0, 0, W, H);
-      }
+      // Nền theo mẫu thiệp, phủ lớp tối dần ra mép để chữ nổi
+      drawBackground(ctx);
       var vg = ctx.createRadialGradient(W / 2, H * 0.42, 80, W / 2, H * 0.5, H * 0.75);
-      vg.addColorStop(0, "rgba(120, 12, 10, 0.35)");
-      vg.addColorStop(0.6, "rgba(70, 6, 6, 0.72)");
-      vg.addColorStop(1, "rgba(22, 2, 2, 0.92)");
+      vg.addColorStop(0, T.vig[0]);
+      vg.addColorStop(0.6, T.vig[1]);
+      vg.addColorStop(1, T.vig[2]);
       ctx.fillStyle = vg;
       ctx.fillRect(0, 0, W, H);
 
       sunburst(ctx, W / 2, 300, 460);
 
       // Khung viền vàng kép + hoa văn góc
-      ctx.strokeStyle = "rgba(255, 215, 106, 0.9)";
+      ctx.strokeStyle = "rgba(" + T.ray + ", 0.9)";
       ctx.lineWidth = 3;
       ctx.strokeRect(24, 24, W - 48, H - 48);
-      ctx.strokeStyle = "rgba(255, 215, 106, 0.35)";
+      ctx.strokeStyle = "rgba(" + T.ray + ", 0.35)";
       ctx.lineWidth = 1.5;
       ctx.strokeRect(36, 36, W - 72, H - 72);
       cornerOrnament(ctx, 46, H - 46, 1, -1);
@@ -324,7 +418,7 @@
 
       // Tiêu đề
       ctx.font = "600 20px 'Lora', Georgia, serif";
-      ctx.fillStyle = "rgba(255, 220, 150, 0.85)";
+      ctx.fillStyle = T.kicker;
       ctx.save();
       if ("letterSpacing" in ctx) ctx.letterSpacing = "8px";
       ctx.fillText("THIỆP CHÚC XUÂN", W / 2, 226);
@@ -333,14 +427,14 @@
       goldText(ctx, "Năm Mới", W / 2, 408, 118, "700 118px 'Dancing Script', Georgia, serif");
 
       ctx.font = "600 28px 'Lora', Georgia, serif";
-      ctx.fillStyle = "#ffe2a8";
+      ctx.fillStyle = T.sub;
       ctx.fillText("Xuân " + canChi + " · " + year, W / 2, 470);
       ornamentLine(ctx, W / 2, 505, 210);
 
       // Người nhận
       ctx.font = "italic 500 24px 'Lora', Georgia, serif";
-      ctx.fillStyle = "rgba(255, 235, 210, 0.8)";
-      ctx.fillText("Thân gửi", W / 2, 560);
+      ctx.fillStyle = T.salute;
+      ctx.fillText(G ? G.salute(opts.rel) : "Thân gửi", W / 2, 560);
       var nameSize = fitFont(ctx, name, W - 200, 84, 40, function (s) {
         return "700 " + s + "px 'Dancing Script', Georgia, serif";
       });
@@ -348,10 +442,10 @@
 
       // Lời chúc
       ctx.font = "italic 500 26px 'Lora', Georgia, serif";
-      ctx.fillStyle = "#fdf1de";
-      ctx.shadowColor = "rgba(0, 0, 0, 0.6)";
+      ctx.fillStyle = T.ink;
+      ctx.shadowColor = T.inkShadow;
       ctx.shadowBlur = 6;
-      ["Chúc bạn năm mới an khang thịnh vượng,", "vạn sự như ý, tài lộc đầy nhà,", "sức khoẻ dồi dào, hạnh phúc tràn đầy."].forEach(
+      (G ? G.cardLines(opts.rel) : ["Chúc bạn năm mới an khang thịnh vượng,", "vạn sự như ý, tài lộc đầy nhà,", "sức khoẻ dồi dào, hạnh phúc tràn đầy."]).forEach(
         function (line, i) {
           ctx.fillText(line, W / 2, 712 + i * 40);
         }
@@ -381,13 +475,13 @@
         roundRect(ctx, bx, by, bs, bs, 14);
         ctx.fill();
         ctx.restore();
-        ctx.strokeStyle = "#ffd76a";
+        ctx.strokeStyle = T.accent;
         ctx.lineWidth = 3;
         roundRect(ctx, bx - 5, by - 5, bs + 10, bs + 10, 18);
         ctx.stroke();
         ctx.drawImage(qr, bx + 12, by + 12, bs - 24, bs - 24);
         ctx.font = "600 17px 'Lora', Georgia, serif";
-        ctx.fillStyle = "#ffe2a8";
+        ctx.fillStyle = T.sub;
         ctx.fillText("Quét để mở thiệp", bx + bs / 2, by + bs + 32);
       }
 

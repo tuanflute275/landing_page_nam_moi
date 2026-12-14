@@ -14,6 +14,26 @@ document.addEventListener("DOMContentLoaded", function () {
   var closeBtn = document.getElementById("share-close");
   var nameInput = document.getElementById("share-name-input");
   var fromInput = document.getElementById("share-from-input");
+  var relSelect = document.getElementById("share-rel-select");
+  var msgInput = document.getElementById("share-msg-input");
+  var relChips = Array.prototype.slice.call(overlay.querySelectorAll(".rel-chip"));
+
+  // Hàng nút chọn người nhận thay cho <select> (danh sách xổ xuống của hệ điều hành không đổi kiểu được)
+  function setRel(value) {
+    relSelect.value = value;
+    relChips.forEach(function (c) {
+      var on = c.getAttribute("data-rel") === value;
+      c.classList.toggle("active", on);
+      c.setAttribute("aria-checked", on ? "true" : "false");
+    });
+  }
+  relChips.forEach(function (c) {
+    c.addEventListener("click", function () {
+      if (relSelect.value === c.getAttribute("data-rel")) return;
+      setRel(c.getAttribute("data-rel"));
+      relSelect.dispatchEvent(new Event("change"));
+    });
+  });
   var genBtn = document.getElementById("share-gen-btn");
   var staleHint = document.getElementById("share-stale-hint");
   var resultEl = document.getElementById("share-result");
@@ -54,6 +74,9 @@ document.addEventListener("DOMContentLoaded", function () {
     var link = location.origin + location.pathname + "?to=" + encodeURIComponent(name);
     var from = fromInput.value.trim();
     if (from) link += "&from=" + encodeURIComponent(from);
+    if (relSelect.value && relSelect.value !== "friend") link += "&rel=" + encodeURIComponent(relSelect.value);
+    var msg = msgInput.value.trim();
+    if (msg) link += "&msg=" + encodeURIComponent(msg.slice(0, 150));
     if (avatarId) link += "&avatar=" + encodeURIComponent(avatarId);
     return link;
   }
@@ -79,6 +102,8 @@ document.addEventListener("DOMContentLoaded", function () {
     // Mỗi lần mở là một lượt mới; "Chúc lại" truyền sẵn tên người nhận / người gửi
     nameInput.value = (prefill && prefill.to) || "";
     fromInput.value = (prefill && prefill.from) || "";
+    setRel("friend");
+    msgInput.value = "";
     if (avatarDetails) avatarDetails.open = false;
     if (window.AvatarCrop) window.AvatarCrop.reset();
     hideResult();
@@ -162,7 +187,7 @@ document.addEventListener("DOMContentLoaded", function () {
     resultName.textContent = name;
     linkText.textContent = link;
     qrContainer.textContent = ""; // mã QR cỡ lớn chỉ tạo khi bấm "Tải mã QR"
-    if (window.CardGen) window.CardGen.render(name, link);
+    if (window.CardGen) window.CardGen.render(name, link, { rel: relSelect.value });
     staleHint.classList.add("hidden");
     staleHint.style.display = "none";
     genBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> Tạo lại thiệp';
@@ -183,6 +208,8 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   nameInput.addEventListener("input", markStale);
   fromInput.addEventListener("input", markStale);
+  relSelect.addEventListener("change", markStale);
+  msgInput.addEventListener("input", markStale);
   var fileInput = document.getElementById("avatar-file-input");
   var removeBtn = document.getElementById("avatar-remove-btn");
   if (fileInput) fileInput.addEventListener("change", markStale);

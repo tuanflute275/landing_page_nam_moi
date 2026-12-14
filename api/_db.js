@@ -98,9 +98,15 @@ async function summaryStats() {
   const uniqueNames = await db.execute(
     `SELECT COUNT(DISTINCT name) as count FROM logs WHERE type = 'personalize_open' AND name IS NOT NULL`
   );
+  const byEvent = await db.execute(
+    `SELECT event, COUNT(*) as count FROM logs WHERE type = 'interaction' AND event IS NOT NULL GROUP BY event`
+  );
+  const wishCount = await db.execute(`SELECT COUNT(*) as count FROM wishes`);
   return {
     byType: byType.rows,
+    byEvent: byEvent.rows,
     uniquePersonalizedNames: Number(uniqueNames.rows[0]?.count || 0),
+    wishCount: Number(wishCount.rows[0]?.count || 0),
   };
 }
 
@@ -150,6 +156,13 @@ async function recentWishFromIp(ip, seconds) {
   return Number(result.rows[0]?.count || 0) > 0;
 }
 
+async function deleteWish(id) {
+  await ensureSchema();
+  const db = getClient();
+  const result = await db.execute({ sql: `DELETE FROM wishes WHERE id = ?`, args: [id] });
+  return result.rowsAffected > 0;
+}
+
 async function insertWish({ name, message, ip }) {
   await ensureSchema();
   const db = getClient();
@@ -169,4 +182,5 @@ module.exports = {
   listWishes,
   recentWishFromIp,
   insertWish,
+  deleteWish,
 };

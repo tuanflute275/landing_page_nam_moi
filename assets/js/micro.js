@@ -26,7 +26,7 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     document.addEventListener("click", function (e) {
-      var btn = e.target.closest("button, .quiz-option, #xin-xam-btn, #minigame-btn, #banhchung-btn, #lixi-btn, #quiz-btn");
+      var btn = e.target.closest("button, #xin-xam-btn, #minigame-btn, #banhchung-btn");
       if (btn) {
         var style = getComputedStyle(btn);
         if (style.position === "static") btn.style.position = "relative";

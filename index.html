@@ -114,6 +114,23 @@
           <input type="text" id="share-name-input" maxlength="40" placeholder="Ví dụ: Minh, Linh, Anh Tuấn..." autocomplete="off" />
           <label class="share-label" for="share-from-input">Tên của bạn <span class="share-opt">(để người nhận chúc lại)</span></label>
           <input type="text" id="share-from-input" maxlength="40" placeholder="Ví dụ: Tuấn" autocomplete="off" />
+          <span class="share-label" id="share-rel-label">Người nhận là</span>
+          <div class="rel-chips" role="radiogroup" aria-labelledby="share-rel-label">
+            <button type="button" class="rel-chip active" data-rel="friend" role="radio" aria-checked="true">🤝 Bạn bè</button>
+            <button type="button" class="rel-chip" data-rel="family" role="radio" aria-checked="false">👨‍👩‍👧 Gia đình</button>
+            <button type="button" class="rel-chip" data-rel="love" role="radio" aria-checked="false">💕 Người thương</button>
+            <button type="button" class="rel-chip" data-rel="boss" role="radio" aria-checked="false">💼 Sếp, đồng nghiệp</button>
+            <button type="button" class="rel-chip" data-rel="teacher" role="radio" aria-checked="false">📚 Thầy cô</button>
+          </div>
+          <select id="share-rel-select" class="rel-select-hidden" tabindex="-1" aria-hidden="true">
+            <option value="friend">Bạn bè</option>
+            <option value="family">Ông bà, bố mẹ, người thân</option>
+            <option value="love">Người thương</option>
+            <option value="boss">Sếp, đồng nghiệp, đối tác</option>
+            <option value="teacher">Thầy cô</option>
+          </select>
+          <label class="share-label" for="share-msg-input">Lời nhắn bí mật <span class="share-opt">(tuỳ chọn — người nhận mở bao lì xì mới đọc được)</span></label>
+          <textarea id="share-msg-input" maxlength="150" rows="2" placeholder="Ví dụ: Năm nay nhớ dẫn tớ đi ăn lẩu nhé 😆"></textarea>
           <details class="share-avatar-details">
             <summary><i class="fa-solid fa-camera"></i> Thêm ảnh kèm lời chúc <span class="share-opt">(tuỳ chọn)</span></summary>
             <div class="share-avatar-row">
@@ -145,6 +162,11 @@
             <span class="when-ready">Thiệp cho <b id="share-result-name"></b> đã sẵn sàng 🎉</span>
           </p>
           <div id="card-preview"><div class="card-placeholder"><i class="fa-regular fa-image"></i></div></div>
+          <div class="card-themes" role="radiogroup" aria-label="Mẫu thiệp">
+            <button type="button" class="card-theme active" data-theme="red" title="Đỏ vàng"><span class="swatch swatch-red"></span>Đỏ vàng</button>
+            <button type="button" class="card-theme" data-theme="pink" title="Hồng đào"><span class="swatch swatch-pink"></span>Hồng đào</button>
+            <button type="button" class="card-theme" data-theme="night" title="Đêm giao thừa"><span class="swatch swatch-night"></span>Đêm giao thừa</button>
+          </div>
           <button type="button" id="share-native-btn" class="share-primary share-send"><i class="fa-solid fa-paper-plane"></i> Gửi ngay</button>
           <div class="share-link-box">
             <span id="share-link-text"></span>
@@ -313,6 +335,7 @@
   <script src="assets/js/season.js"></script>
   <script src="assets/js/extras.js"></script>
   <script src="assets/js/wishwall.js"></script>
+  <script src="assets/js/name-fireworks.js"></script>
   <script src="assets/js/snowflake.js"></script>
   <script src="assets/js/custom.js"></script>
   <script src="assets/js/micro.js"></script>

@@ -196,6 +196,26 @@
     }
   });
 
+  /* ---------- Cụm nút cho người nhận: lì xì bí mật + Chúc lại, luôn đi liền nhau ----------
+     Màn rộng tới 1100px: nằm ngay dưới lời chúc. Màn lớn hơn: góc dưới phải, sát cột nút tròn. */
+  var ctaStack = null;
+  function getCtaStack() {
+    if (ctaStack) return ctaStack;
+    ctaStack = document.createElement("div");
+    ctaStack.id = "cta-stack";
+    var narrow = window.matchMedia("(max-width: 1100px)");
+    function place() {
+      var box = document.querySelector(".centeredBox");
+      var inline = narrow.matches && !!box;
+      if (inline) box.appendChild(ctaStack);
+      else document.body.appendChild(ctaStack);
+      ctaStack.classList.toggle("cta-inline", inline);
+    }
+    place();
+    if (narrow.addEventListener) narrow.addEventListener("change", place);
+    return ctaStack;
+  }
+
   /* ---------- 5. Nút "Chúc lại" người gửi ---------- */
   function replyButton() {
     var from = (params.get("from") || "").trim().slice(0, 40);
@@ -203,21 +223,14 @@
     if (!from) return;
     var btn = document.createElement("button");
     btn.type = "button";
+    btn.id = "reply-btn";
     btn.className = "reply-btn reply-pending";
+    document.body.classList.add("has-reply");
     btn.textContent = "💌 Chúc lại " + from;
     btn.addEventListener("click", function () {
       if (window.openSharePanel) window.openSharePanel({ to: from, from: to });
     });
-    // Điện thoại: nằm ngay dưới lời chúc. Laptop: đầu cột nút bên phải, không che hình giữa trang.
-    var mobile = window.matchMedia("(max-width: 480px)");
-    function place() {
-      var box = document.querySelector(".centeredBox");
-      if (mobile.matches && box) box.appendChild(btn);
-      else document.body.appendChild(btn);
-      btn.classList.toggle("reply-inline", mobile.matches && !!box);
-    }
-    place();
-    if (mobile.addEventListener) mobile.addEventListener("change", place);
+    getCtaStack().appendChild(btn);
     onSplashClosed(function () {
       setTimeout(function () {
         btn.classList.remove("reply-pending");
@@ -298,10 +311,115 @@
     }
   }
 
+  /* ---------- 8. Bấm đèn lồng: lắc mạnh + bung kim tuyến ---------- */
+  function glitterBurst(x, y) {
+    if (reduceMotion) return;
+    var colors = ["#ffd76a", "#fff4c2", "#ff9f43", "#ff6b6b"];
+    for (var i = 0; i < 22; i++) {
+      var g = document.createElement("span");
+      g.className = "glitter";
+      var a = Math.random() * Math.PI * 2;
+      var d = 40 + Math.random() * 90;
+      g.style.left = x + "px";
+      g.style.top = y + "px";
+      g.style.background = colors[i % colors.length];
+      g.style.setProperty("--gx", Math.cos(a) * d + "px");
+      g.style.setProperty("--gy", Math.sin(a) * d * 0.6 + 60 + Math.random() * 80 + "px");
+      g.addEventListener("animationend", function () {
+        this.remove();
+      });
+      document.body.appendChild(g);
+    }
+  }
+
+  function lanternTap() {
+    document.querySelectorAll(".den-long__group img").forEach(function (img) {
+      img.addEventListener("click", function (e) {
+        img.classList.remove("lantern-hit");
+        void img.offsetWidth;
+        img.classList.add("lantern-hit");
+        glitterBurst(e.clientX, e.clientY);
+        if (window.SFX) window.SFX.play("coin");
+        if (window.haptic) window.haptic(25);
+      });
+    });
+  }
+
+  /* ---------- 9. Bao lì xì có lời nhắn bí mật (?msg=) ---------- */
+  function secretLixi() {
+    var msg = (params.get("msg") || "").trim().slice(0, 150);
+    if (!msg) return;
+    var from = (params.get("from") || "").trim().slice(0, 40);
+
+    var chip = document.createElement("button");
+    chip.type = "button";
+    chip.id = "secret-lixi-btn";
+    chip.className = "secret-chip secret-pending";
+    chip.textContent = "🧧 Bạn có một bao lì xì";
+
+    // Đứng ngay trên nút "Chúc lại" trong cùng một cụm
+    var stack = getCtaStack();
+    stack.insertBefore(chip, stack.firstChild);
+    onSplashClosed(function () {
+      setTimeout(function () {
+        chip.classList.remove("secret-pending");
+      }, 2600);
+    });
+
+    var overlay = document.createElement("div");
+    overlay.id = "secret-overlay";
+    overlay.className = "hidden";
+    overlay.innerHTML =
+      '<div class="secret-card">' +
+      '<button type="button" class="wish-close secret-close" aria-label="Đóng"><i class="fa-solid fa-xmark"></i></button>' +
+      '<div class="secret-env">' +
+      '<div class="secret-letter"><p class="secret-msg"></p><p class="secret-from"></p></div>' +
+      '<div class="secret-body"><span class="secret-seal">Lộc</span></div>' +
+      '<div class="secret-flap"></div>' +
+      "</div>" +
+      '<button type="button" id="secret-open-btn" class="wish-submit">Mở bao lì xì</button>' +
+      "</div>";
+    document.body.appendChild(overlay);
+    overlay.querySelector(".secret-msg").textContent = msg;
+    overlay.querySelector(".secret-from").textContent = from ? "— " + from : "";
+    var env = overlay.querySelector(".secret-env");
+    var openBtn = overlay.querySelector("#secret-open-btn");
+
+    function open() {
+      if (env.classList.contains("opened")) return;
+      env.classList.add("opened");
+      openBtn.textContent = "Đóng";
+      if (window.SFX) window.SFX.play("coin");
+      if (window.haptic) window.haptic([30, 40, 30]);
+      var r = env.getBoundingClientRect();
+      glitterBurst(r.left + r.width / 2, r.top + 20);
+    }
+    function close() {
+      overlay.classList.add("hidden");
+    }
+
+    chip.addEventListener("click", function () {
+      env.classList.remove("opened");
+      openBtn.textContent = "Mở bao lì xì";
+      overlay.classList.remove("hidden");
+    });
+    env.addEventListener("click", open);
+    openBtn.addEventListener("click", function () {
+      if (env.classList.contains("opened")) close();
+      else open();
+    });
+    overlay.querySelector(".secret-close").addEventListener("click", close);
+    overlay.addEventListener("click", function (e) {
+      if (e.target === overlay) close();
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     sparkleTrail();
     setupAudio();
     replyButton();
+    secretLixi();
+    lanternTap();
     skyLantern();
     onSplashClosed(openerCount);
   });

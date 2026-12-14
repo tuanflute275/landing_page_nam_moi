@@ -40,15 +40,13 @@
     }, 500);
   });
 
+  // Câu đối tiếng Việt viết dọc: mỗi chữ (từ) một hàng
   function verticalText(str) {
-    var html = "";
-    for (var i = 0; i < str.length; i++) {
-      if (str[i] === " ") {
-        html += '<span class="caudoi-char">&nbsp;</span>';
-      } else {
-        html += '<span class="caudoi-char">' + str[i] + '</span>';
-      }
-    }
-    return html;
+    return str
+      .split(/\s+/)
+      .map(function (w) {
+        return '<span class="caudoi-word">' + w + "</span>";
+      })
+      .join("");
   }
 })();

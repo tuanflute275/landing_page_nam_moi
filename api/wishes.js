@@ -1,7 +1,9 @@
 // Public guestbook ("Sổ lưu bút"): GET lists recent wishes, POST adds one.
 // Anyone can post, so input is length-limited, links are rejected and each IP
 // may post at most once per 30 seconds. The client renders text via textContent.
-const { listWishes, recentWishFromIp, insertWish } = require("./_db");
+// DELETE ?id=N removes one and requires a dashboard session (moderation).
+const { listWishes, recentWishFromIp, insertWish, deleteWish } = require("./_db");
+const { verifySession } = require("./_auth");
 
 const LINK_RE = /(https?:\/\/|www\.|\.(com|net|org|vn|io|xyz|me|info)\b)/i;
 
@@ -19,6 +21,21 @@ module.exports = async (req, res) => {
       const rows = await listWishes(30);
       res.setHeader("Cache-Control", "public, s-maxage=15, stale-while-revalidate=60");
       res.status(200).json({ wishes: rows });
+      return;
+    }
+
+    if (req.method === "DELETE") {
+      if (!verifySession(req.headers.cookie)) {
+        res.status(401).json({ error: "Unauthorized" });
+        return;
+      }
+      const id = parseInt((req.query && req.query.id) || "", 10);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: "Invalid id" });
+        return;
+      }
+      const deleted = await deleteWish(id);
+      res.status(deleted ? 200 : 404).json({ ok: deleted });
       return;
     }
 

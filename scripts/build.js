@@ -45,6 +45,7 @@ const OBFUSCATE_JS = new Set([
   "extras.js",
   "micro.js",
   "minigame.js",
+  "name-fireworks.js",
   "parallax.js",
   "now-playing.js",
   "personalize.js",
@@ -169,6 +170,43 @@ function stampYear() {
   return `${canChi} ${year}`;
 }
 
+// Ảnh trang trí đổi sang WebP (nhẹ hơn, tải nhanh hơn trên 4G). Không đổi ảnh chia sẻ
+// mạng xã hội (happy-new-year.jpg), icon PWA, favicon logo và mã QR lì xì.
+const WEBP_IMAGES = ["bg.jpg", "den_long.png", "dragon.png", "hoa_mai.png", "hoa_dao.png", "tet_xum_vay.png", "avatar.jpg"];
+
+async function convertImagesToWebp() {
+  const imgDir = path.join(DIST, "assets", "img");
+  const renamed = [];
+  let before = 0;
+  let after = 0;
+  for (const file of WEBP_IMAGES) {
+    const src = path.join(imgDir, file);
+    if (!fs.existsSync(src)) continue;
+    const size = fs.statSync(src).size;
+    const buf = await sharp(src).webp({ quality: 82, alphaQuality: 90, effort: 6 }).toBuffer();
+    if (buf.length >= size) continue; // WebP không nhỏ hơn thì giữ ảnh gốc
+    const webpName = file.replace(/\.(png|jpe?g)$/i, ".webp");
+    fs.writeFileSync(path.join(imgDir, webpName), buf);
+    renamed.push([file, webpName]);
+    before += size;
+    after += buf.length;
+  }
+  if (!renamed.length) return "no change";
+
+  // Đổi đường dẫn "img/<tên>" trong HTML/CSS/JS. Chạy trước bước obfuscate để chuỗi còn đọc được.
+  const textFiles = ["index.html", "firework.html", "dashboard.html"].map((f) => path.join(DIST, f));
+  walk(path.join(DIST, "assets", "css"), (f) => f.endsWith(".css") && textFiles.push(f));
+  walk(path.join(DIST, "assets", "js"), (f) => f.endsWith(".js") && !f.includes(`${path.sep}vendor${path.sep}`) && textFiles.push(f));
+  for (const file of textFiles) {
+    if (!fs.existsSync(file)) continue;
+    let text = fs.readFileSync(file, "utf8");
+    const original = text;
+    for (const [from, to] of renamed) text = text.split(`img/${from}`).join(`img/${to}`);
+    if (text !== original) fs.writeFileSync(file, text);
+  }
+  return `${renamed.length} image(s) -> WebP (${(before / 1024).toFixed(0)}KB -> ${(after / 1024).toFixed(0)}KB)`;
+}
+
 async function main() {
   console.log("Building dist/ ...");
   fs.rmSync(DIST, { recursive: true, force: true });
@@ -178,6 +216,8 @@ async function main() {
     if (SKIP_TOP_LEVEL.has(entry)) continue;
     copyRecursive(path.join(ROOT, entry), path.join(DIST, entry));
   }
+
+  console.log(`WebP: ${await convertImagesToWebp()}`);
 
   let cssCount = 0;
   walk(path.join(DIST, "assets", "css"), (file) => {

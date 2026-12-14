@@ -14,6 +14,9 @@ document.addEventListener("DOMContentLoaded", function () {
   var nextBtn = document.getElementById("next-page");
 
   var previewBadge = document.getElementById("preview-badge");
+  var wishList = document.getElementById("wish-admin-list");
+  var wishCount = document.getElementById("wish-admin-count");
+  var wishReload = document.getElementById("wish-admin-reload");
 
   var state = { type: "", page: 1, pageSize: 50, totalPages: 1, previewMode: false };
 
@@ -42,7 +45,19 @@ document.addEventListener("DOMContentLoaded", function () {
       { type: "interaction", count: 76 },
     ],
     uniquePersonalizedNames: 21,
+    wishCount: 3,
+    byEvent: [
+      { event: "share_generate_link", count: 18 },
+      { event: "reply_open", count: 6 },
+      { event: "secret_open", count: 4 },
+      { event: "card_download", count: 9 },
+    ],
   };
+  var MOCK_WISHES = [
+    { id: 3, name: "Minh", message: "Chúc cả nhà năm mới an khang!", created_at: "2027-02-06 00:02:11" },
+    { id: 2, name: "Lan", message: "Thiệp đẹp quá, năm mới vui vẻ nha!", created_at: "2027-02-05 23:59:40" },
+    { id: 1, name: "Hùng", message: "Vạn sự như ý 🎉", created_at: "2027-02-05 23:45:02" },
+  ];
 
   function showLogin() {
     loginView.classList.remove("hidden");
@@ -65,11 +80,24 @@ document.addEventListener("DOMContentLoaded", function () {
     return s.replace("T", " ").replace("Z", "");
   }
 
+  function statCard(value, label) {
+    return '<div class="stat-card"><div class="stat-value">' + escapeHtml(value) + '</div><div class="stat-label">' + escapeHtml(label) + "</div></div>";
+  }
+
   function renderSummary(summary) {
     var counts = {};
     (summary.byType || []).forEach(function (row) {
       counts[row.type] = row.count;
     });
+    var ev = {};
+    (summary.byEvent || []).forEach(function (row) {
+      ev[row.event] = row.count;
+    });
+    var extra =
+      statCard(ev.share_generate_link || 0, "Thiệp đã tạo") +
+      statCard(ev.reply_open || 0, "Lượt bấm Chúc lại") +
+      statCard(ev.secret_open || 0, "Lượt mở lì xì bí mật") +
+      statCard(summary.wishCount || 0, "Lời chúc trong sổ");
     summaryEl.innerHTML =
       '<div class="stat-card"><div class="stat-value">' +
       (counts.visit || 0) +
@@ -82,7 +110,8 @@ document.addEventListener("DOMContentLoaded", function () {
       '</div><div class="stat-label">Tương tác tính năng</div></div>' +
       '<div class="stat-card"><div class="stat-value">' +
       (summary.uniquePersonalizedNames || 0) +
-      '</div><div class="stat-label">Người nhận riêng biệt</div></div>';
+      '</div><div class="stat-label">Người nhận riêng biệt</div></div>' +
+      extra;
   }
 
   function renderRows(rows) {
@@ -107,6 +136,84 @@ document.addEventListener("DOMContentLoaded", function () {
       .join("");
   }
 
+  // ---- Sổ lưu bút: xem và xoá lời chúc ----
+  function renderWishes(rows) {
+    wishCount.textContent = "(" + rows.length + " mới nhất)";
+    wishList.textContent = "";
+    if (!rows.length) {
+      var empty = document.createElement("li");
+      empty.className = "wish-admin-empty";
+      empty.textContent = "Chưa có lời chúc nào.";
+      wishList.appendChild(empty);
+      return;
+    }
+    rows.forEach(function (w) {
+      var li = document.createElement("li");
+      var body = document.createElement("div");
+      body.className = "wish-admin-body";
+      var msg = document.createElement("p");
+      msg.className = "wish-admin-msg";
+      msg.textContent = "“" + w.message + "”";
+      var meta = document.createElement("span");
+      meta.className = "wish-admin-meta";
+      meta.textContent = "— " + w.name + " · " + fmtDate(w.created_at);
+      body.appendChild(msg);
+      body.appendChild(meta);
+      var del = document.createElement("button");
+      del.className = "wish-admin-del";
+      del.textContent = "Xoá";
+      del.addEventListener("click", function () {
+        if (!confirm("Xoá lời chúc của " + w.name + "?")) return;
+        deleteWish(w.id, li, del);
+      });
+      li.appendChild(body);
+      li.appendChild(del);
+      wishList.appendChild(li);
+    });
+  }
+
+  function loadWishes() {
+    if (state.previewMode) {
+      renderWishes(MOCK_WISHES);
+      return;
+    }
+    // Thêm tham số thời gian để không nhận bản danh sách đang được CDN giữ (cache 15 giây)
+    fetch("/api/wishes?t=" + Date.now(), { credentials: "same-origin" })
+      .then(function (res) {
+        return res.ok ? res.json() : { wishes: [] };
+      })
+      .then(function (data) {
+        renderWishes(data.wishes || []);
+      })
+      .catch(function () {
+        renderWishes([]);
+      });
+  }
+
+  function deleteWish(id, li, btn) {
+    if (state.previewMode) {
+      MOCK_WISHES = MOCK_WISHES.filter(function (w) { return w.id !== id; });
+      renderWishes(MOCK_WISHES);
+      return;
+    }
+    btn.disabled = true;
+    fetch("/api/wishes?id=" + encodeURIComponent(id), { method: "DELETE", credentials: "same-origin" })
+      .then(function (res) {
+        if (res.status === 401) {
+          showLogin();
+          return;
+        }
+        if (!res.ok) throw new Error("delete failed");
+        li.remove();
+      })
+      .catch(function () {
+        btn.disabled = false;
+        alert("Chưa xoá được, thử lại sau nhé.");
+      });
+  }
+
+  wishReload.addEventListener("click", loadWishes);
+
   function renderMockPage() {
     var rows = state.type ? MOCK_ROWS.filter(function (r) { return r.type === state.type; }) : MOCK_ROWS;
     renderSummary(MOCK_SUMMARY);
@@ -127,6 +234,7 @@ document.addEventListener("DOMContentLoaded", function () {
     previewBadge.classList.remove("hidden");
     showDashboard();
     renderMockPage();
+    loadWishes();
   }
 
   function exitPreviewMode() {
@@ -151,7 +259,9 @@ document.addEventListener("DOMContentLoaded", function () {
       })
       .then(function (data) {
         if (!data) return;
+        var firstLoad = dashboardView.classList.contains("hidden");
         showDashboard();
+        if (firstLoad) loadWishes();
         renderSummary(data.summary);
         renderRows(data.rows);
         state.totalPages = Math.max(1, Math.ceil(data.total / state.pageSize));

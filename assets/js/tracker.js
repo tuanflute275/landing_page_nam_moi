@@ -37,6 +37,12 @@
     "share-copy-btn": "share_copy_link",
     "share-native-btn": "share_native",
     "toggle-lite": "toggle_lite_mode",
+    "reply-btn": "reply_open",
+    "secret-lixi-btn": "secret_open",
+    "card-download-btn": "card_download",
+    "card-video-btn": "card_video",
+    "open-wish-wall": "wishwall_open",
+    "open-sky-lantern": "lantern_open",
   };
   var SELECTOR = Object.keys(EVENT_MAP)
     .map(function (id) {
