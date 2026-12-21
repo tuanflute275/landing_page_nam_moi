@@ -752,3 +752,109 @@ tr.row-selected td {
 @keyframes bootSpin {
   to { transform: rotate(360deg); }
 }
+
+
+/* ---- Lan truyền thiệp ---- */
+.spread {
+  margin: 0 0 22px;
+}
+
+.spread-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.spread-sub {
+  margin: 4px 0 12px;
+  font-size: 0.78rem;
+  color: #a99a9a;
+}
+
+.spread-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.spread-table-wrap {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.spread-table td,
+.spread-table th {
+  padding: 8px 10px;
+}
+
+.spread-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.spread-pair {
+  display: inline-block;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.spread-arrow {
+  color: #d28e05;
+  margin: 0 4px;
+}
+
+.spread-anon {
+  color: #a99a9a;
+  font-style: italic;
+}
+
+.spread-chains {
+  margin: 0;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.85rem;
+}
+
+.spread-chains li::marker {
+  color: #a99a9a;
+}
+
+.spread-chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.spread-node {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(210, 142, 5, 0.16);
+  border: 1px solid rgba(210, 142, 5, 0.4);
+  color: #efefef;
+  white-space: nowrap;
+}
+
+.spread-depth {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  color: #a99a9a;
+}
+
+.spread-empty {
+  color: #a99a9a;
+  font-size: 0.8rem;
+  list-style: none;
+  margin-left: -1.4em;
+}
+
+@media (max-width: 860px) {
+  .spread-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

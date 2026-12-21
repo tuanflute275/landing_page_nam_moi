@@ -1,6 +1,9 @@
 /**
  * card-gen.js — Tạo thiệp hình ảnh Tết bằng Canvas: tải JPG (kèm mã QR mở thiệp online,
- * tiện in kèm thiệp giấy) hoặc tải video ngắn có hoa rơi để đăng story.
+ * tiện in kèm thiệp giấy) hoặc tải video ngắn có hoa rơi + nhạc Tết để đăng story.
+ * Hai khổ: "Thiệp" (800×1120, để in / gửi ảnh) và "Story" (1080×1920, khung dọc 9:16
+ * vừa story Zalo / Facebook / Instagram / TikTok). Trên điện thoại có nút "Gửi ảnh" /
+ * "Gửi video" mở thẳng bảng chia sẻ của máy (Web Share API kèm tệp).
  */
 (function () {
   "use strict";
@@ -12,6 +15,8 @@
     var previewEl = document.getElementById("card-preview");
     var downloadBtn = document.getElementById("card-download-btn");
     var videoBtn = document.getElementById("card-video-btn");
+    var shareImgBtn = document.getElementById("card-share-img-btn");
+    var shareVideoBtn = document.getElementById("card-share-video-btn");
     if (!previewEl || !downloadBtn) return;
 
     function loadImg(src) {
@@ -53,7 +58,32 @@
     var lastCard = null;
     var lastName = "";
     var lastUrl = "";
+    var lastBlob = null;
+    var lastShine = { y: 120, h: 360 };
+    var lastVideoFile = null;
     var renderSeq = 0;
+    var format = "card"; // "card" | "story"
+
+    // Điện thoại có hỗ trợ chia sẻ tệp không. Máy tính (kể cả Windows có bảng chia sẻ) thì tải về
+    // như cũ cho quen tay; chỉ màn hình cảm ứng mới hiện nút "Gửi ảnh" / "Gửi video".
+    var IS_TOUCH = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    function canShareFile(file) {
+      if (!IS_TOUCH) return false;
+      try {
+        return !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
+      } catch (e) {
+        return false;
+      }
+    }
+    var CAN_SHARE_IMAGE = canShareFile(new File([new Uint8Array(4)], "t.jpg", { type: "image/jpeg" }));
+
+    function fileBase() {
+      return "thiep-tet-" + lastName.replace(/\s+/g, "-") + (format === "story" ? "-story" : "");
+    }
+
+    function toast(msg) {
+      if (window.showToast) window.showToast(msg);
+    }
 
     function showLoading() {
       previewEl.textContent = "";
@@ -89,24 +119,37 @@
         var seq = ++renderSeq;
         lastName = name;
         lastCard = null;
+        lastBlob = null;
+        lastVideoFile = null;
         showLoading();
+        previewEl.classList.toggle("is-story", format === "story");
         if (videoBtn) videoBtn.classList.toggle("hidden", !canRecord());
+        if (shareImgBtn) shareImgBtn.classList.toggle("hidden", !CAN_SHARE_IMAGE);
+        if (shareVideoBtn) shareVideoBtn.classList.add("hidden");
         assetsReady.then(function () {
           setTimeout(function () {
             if (seq !== renderSeq) return; // đã bấm tạo thiệp khác trong lúc chờ
             var card = generateCard(name, link, { theme: theme, rel: opts.rel });
+            var shine = { y: 120, h: 360 };
+            if (format === "story") {
+              var st = storyFrame(card, link);
+              card = st.canvas;
+              shine = st.shine;
+            }
             // Thiệp phủ kín nền, không có vùng trong suốt nên xuất JPG được (nhẹ hơn PNG nhiều)
-            var done = function (url) {
+            var done = function (url, blob) {
               if (seq !== renderSeq) return;
               if (lastUrl.indexOf("blob:") === 0) URL.revokeObjectURL(lastUrl);
               lastUrl = url;
               lastCard = card;
+              lastBlob = blob || null;
+              lastShine = shine;
               showPreview(url, name);
             };
             if (card.toBlob) {
               card.toBlob(
                 function (blob) {
-                  done(blob ? URL.createObjectURL(blob) : card.toDataURL("image/jpeg", 0.92));
+                  done(blob ? URL.createObjectURL(blob) : card.toDataURL("image/jpeg", 0.92), blob);
                 },
                 "image/jpeg",
                 0.92
@@ -130,22 +173,196 @@
       });
     });
 
+    // Đổi khổ thiệp / story: vẽ lại với cùng tên + link
+    document.querySelectorAll(".card-format").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var next = btn.getAttribute("data-format") === "story" ? "story" : "card";
+        document.querySelectorAll(".card-format").forEach(function (b) {
+          var on = b === btn;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-checked", on ? "true" : "false");
+        });
+        if (next === format) return;
+        format = next;
+        if (lastArgs) window.CardGen.render(lastArgs.name, lastArgs.link, { rel: lastArgs.rel });
+      });
+    });
+
     downloadBtn.addEventListener("click", function () {
       if (!lastCard || !lastUrl) {
-        if (window.showToast) window.showToast("Thiệp đang được vẽ, đợi chút nhé!");
+        toast("Thiệp đang được vẽ, đợi chút nhé!");
         return;
       }
       var a = document.createElement("a");
-      a.download = "thiep-tet-" + lastName.replace(/\s+/g, "-") + ".jpg";
+      a.download = fileBase() + ".jpg";
       a.href = lastUrl;
       a.click();
-      if (window.showToast) window.showToast("Đã tải thiệp thành công!");
+      toast("Đã tải thiệp thành công!");
     });
+
+    function shareFile(file, title) {
+      return navigator
+        .share({ files: [file], title: title, text: "Thiệp chúc Tết " + (window.__tetYear || "") + " 🧧" })
+        .catch(function (err) {
+          // Người dùng tự đóng bảng chia sẻ thì thôi; lỗi khác → tải về thay thế
+          if (err && err.name === "AbortError") return;
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(file);
+          a.download = file.name;
+          a.click();
+          setTimeout(function () {
+            URL.revokeObjectURL(a.href);
+          }, 5000);
+        });
+    }
+
+    if (shareImgBtn) {
+      shareImgBtn.addEventListener("click", function () {
+        if (!lastBlob) {
+          toast("Thiệp đang được vẽ, đợi chút nhé!");
+          return;
+        }
+        shareFile(new File([lastBlob], fileBase() + ".jpg", { type: "image/jpeg" }), "Thiệp Tết gửi " + lastName);
+      });
+    }
+
+    if (shareVideoBtn) {
+      shareVideoBtn.addEventListener("click", function () {
+        if (lastVideoFile) shareFile(lastVideoFile, "Video thiệp Tết gửi " + lastName);
+      });
+    }
 
     if (videoBtn) {
       videoBtn.addEventListener("click", function () {
         if (!lastCard || videoBtn.disabled) return;
-        recordVideo(lastCard, lastName);
+        recordVideo(lastCard, lastShine);
+      });
+    }
+
+    // Khung story 9:16: nền là chính thiệp phóng to làm mờ, thiệp đặt giữa, chữ mời mở thiệp
+    function storyFrame(card, link) {
+      var SW = 1080, SH = 1920;
+      var canvas = document.createElement("canvas");
+      canvas.width = SW;
+      canvas.height = SH;
+      var ctx = canvas.getContext("2d");
+
+      // Nền: thiệp phủ kín khung, làm mờ (trình duyệt không hỗ trợ filter thì phủ tối đậm hơn)
+      var blurOk = "filter" in ctx;
+      ctx.save();
+      if (blurOk) ctx.filter = "blur(28px) saturate(1.15)";
+      var s = Math.max(SW / card.width, SH / card.height) * 1.08;
+      ctx.drawImage(card, (SW - card.width * s) / 2, (SH - card.height * s) / 2, card.width * s, card.height * s);
+      ctx.restore();
+      ctx.fillStyle = blurOk ? "rgba(20, 2, 2, 0.45)" : "rgba(20, 2, 2, 0.7)";
+      ctx.fillRect(0, 0, SW, SH);
+
+      // Thiệp ở giữa, bo góc + bóng đổ
+      var cw = 920, ch = Math.round((cw * card.height) / card.width);
+      var cx = (SW - cw) / 2, cy = Math.round((SH - ch) / 2) + 20;
+      ctx.save();
+      ctx.shadowColor = "rgba(0, 0, 0, 0.6)";
+      ctx.shadowBlur = 50;
+      ctx.shadowOffsetY = 18;
+      ctx.fillStyle = "#000";
+      roundRect(ctx, cx, cy, cw, ch, 28);
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      roundRect(ctx, cx, cy, cw, ch, 28);
+      ctx.clip();
+      ctx.drawImage(card, cx, cy, cw, ch);
+      ctx.restore();
+
+      ctx.textAlign = "center";
+      var year = String(window.__tetYear || 2027);
+      var titleSize = 78;
+      goldText(ctx, "Thiệp chúc Tết " + year, SW / 2, cy - 70, titleSize, "700 " + titleSize + "px 'Dancing Script', Georgia, serif");
+
+      ctx.font = "600 34px 'Lora', Georgia, serif";
+      ctx.fillStyle = "#ffe2a8";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
+      ctx.shadowBlur = 8;
+      ctx.fillText("Mở thiệp để xem pháo hoa & nghe nhạc Tết", SW / 2, cy + ch + 92);
+      var host = "";
+      try {
+        host = new URL(link).host;
+      } catch (e) {}
+      if (host) {
+        ctx.font = "500 30px 'Lora', Georgia, serif";
+        ctx.fillStyle = "rgba(255, 236, 204, 0.8)";
+        ctx.fillText(host + "/thiep", SW / 2, cy + ch + 140);
+      }
+      ctx.shadowBlur = 0;
+
+      var k = cw / card.width;
+      return { canvas: canvas, shine: { y: cy + 120 * k, h: 360 * k } };
+    }
+
+    // Nhạc nền cho video: phát lại đúng bài đang mở trên trang (từ đúng đoạn đang nghe),
+    // chỉ đưa vào luồng ghi hình, không phát ra loa nên người dùng không nghe trùng tiếng.
+    function musicSource(seconds) {
+      var main = document.getElementById("audioEl");
+      var src = main && (main.currentSrc || main.src);
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!src || !AC) return Promise.resolve(null);
+      return new Promise(function (resolve) {
+        var settled = false;
+        var el = new Audio();
+        el.preload = "auto";
+        el.src = src;
+        var startAt = main.currentTime || 0;
+        if (main.duration && startAt + seconds > main.duration) startAt = Math.max(0, main.duration - seconds - 0.5);
+        function finish(ok) {
+          if (settled) return;
+          settled = true;
+          if (!ok) {
+            el.removeAttribute("src");
+            resolve(null);
+            return;
+          }
+          try {
+            var ac = new AC();
+            var node = ac.createMediaElementSource(el);
+            var gain = ac.createGain();
+            var dest = ac.createMediaStreamDestination();
+            node.connect(gain);
+            gain.connect(dest);
+            resolve({
+              track: dest.stream.getAudioTracks()[0],
+              start: function () {
+                if (ac.state === "suspended") ac.resume();
+                gain.gain.setValueAtTime(0.0001, ac.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.9, ac.currentTime + 0.6);
+                gain.gain.setValueAtTime(0.9, ac.currentTime + Math.max(0.7, seconds - 1));
+                gain.gain.linearRampToValueAtTime(0.0001, ac.currentTime + seconds);
+                return el.play().catch(function () {});
+              },
+              stop: function () {
+                el.pause();
+                el.removeAttribute("src");
+                ac.close().catch(function () {});
+              },
+            });
+          } catch (e) {
+            resolve(null);
+          }
+        }
+        el.addEventListener("loadedmetadata", function () {
+          try {
+            el.currentTime = startAt;
+          } catch (e) {}
+        });
+        el.addEventListener("canplay", function () {
+          finish(true);
+        });
+        el.addEventListener("error", function () {
+          finish(false);
+        });
+        setTimeout(function () {
+          finish(false); // tải nhạc quá lâu → quay video không tiếng
+        }, 4000);
+        el.load();
       });
     }
 
@@ -501,90 +718,124 @@
       return "";
     }
 
-    // Quay video: thiệp phóng nhẹ, hoa mai đào rơi, vệt sáng quét qua tiêu đề
-    function recordVideo(card, name) {
+    function videoDone(blob, mime) {
+      var ext = mime.indexOf("mp4") !== -1 ? ".mp4" : ".webm";
+      var file = new File([blob], fileBase() + ext, { type: mime.split(";")[0] });
+      videoBtn.disabled = false;
+      videoBtn.innerHTML = '<i class="fa-solid fa-film"></i> Tải video';
+      // Điện thoại chia sẻ được tệp video → hiện nút "Gửi video" (mở bảng chia sẻ cần một lần bấm mới)
+      if (shareVideoBtn && canShareFile(file)) {
+        lastVideoFile = file;
+        shareVideoBtn.classList.remove("hidden");
+        toast("Video xong! Bấm Gửi video để đăng story nhé");
+        return;
+      }
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(file);
+      a.download = file.name;
+      a.click();
+      setTimeout(function () {
+        URL.revokeObjectURL(a.href);
+      }, 5000);
+      toast("Đã tải video thiệp!");
+    }
+
+    // Quay video: thiệp phóng nhẹ, hoa mai đào rơi, vệt sáng quét qua tiêu đề, có nhạc Tết nếu đang mở nhạc
+    function recordVideo(card, shine) {
       var mime = pickMime();
+      var VW = card.width, VH = card.height;
       var canvas = document.createElement("canvas");
-      canvas.width = W;
-      canvas.height = H;
+      canvas.width = VW;
+      canvas.height = VH;
       var ctx = canvas.getContext("2d");
+      var scale = VW / 800;
       var petals = [];
-      for (var i = 0; i < 22; i++) {
+      for (var i = 0; i < Math.round(22 * (VH / 1120)); i++) {
         petals.push({
-          x: Math.random() * W,
-          y: Math.random() * -H,
-          s: 22 + Math.random() * 26,
-          v: 2 + Math.random() * 3,
+          x: Math.random() * VW,
+          y: Math.random() * -VH,
+          s: (22 + Math.random() * 26) * scale,
+          v: (2 + Math.random() * 3) * scale,
           r: Math.random() * Math.PI,
           vr: (Math.random() - 0.5) * 0.06,
           img: petalImgs[i % 2],
         });
       }
 
-      var stream = canvas.captureStream(30);
-      var recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4000000 });
-      var chunks = [];
-      recorder.ondataavailable = function (e) {
-        if (e.data && e.data.size) chunks.push(e.data);
-      };
-      recorder.onstop = function () {
-        var blob = new Blob(chunks, { type: mime.split(";")[0] });
-        var a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "thiep-tet-" + name.replace(/\s+/g, "-") + (mime.indexOf("mp4") !== -1 ? ".mp4" : ".webm");
-        a.click();
-        setTimeout(function () {
-          URL.revokeObjectURL(a.href);
-        }, 5000);
-        videoBtn.disabled = false;
-        videoBtn.innerHTML = '<i class="fa-solid fa-film"></i> Tải video';
-        if (window.showToast) window.showToast("Đã tải video thiệp!");
-      };
-
       videoBtn.disabled = true;
-      videoBtn.textContent = "Đang quay... 0%";
-      var start = performance.now();
-      var total = VIDEO_SECONDS * 1000;
-      recorder.start();
+      videoBtn.textContent = "Đang chuẩn bị...";
+      if (shareVideoBtn) shareVideoBtn.classList.add("hidden");
+      lastVideoFile = null;
 
-      (function frame(now) {
-        var t = Math.min(1, (now - start) / total);
-        var zoom = 1 + t * 0.05;
-        ctx.save();
-        ctx.translate(W / 2, H / 2);
-        ctx.scale(zoom, zoom);
-        ctx.drawImage(card, -W / 2, -H / 2);
-        ctx.restore();
+      // Vẽ khung đầu trước để luồng video có hình ngay từ giây đầu
+      ctx.drawImage(card, 0, 0);
 
-        // Vệt sáng quét chéo qua phần tiêu đề
-        var sx = -300 + ((now - start) % 2500) / 2500 * (W + 600);
-        var g = ctx.createLinearGradient(sx - 120, 0, sx + 120, 0);
-        g.addColorStop(0, "rgba(255,255,255,0)");
-        g.addColorStop(0.5, "rgba(255,240,200,0.28)");
-        g.addColorStop(1, "rgba(255,255,255,0)");
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 120, W, 360);
+      musicSource(VIDEO_SECONDS).then(function (music) {
+        var stream = canvas.captureStream(30);
+        if (music && music.track) stream.addTrack(music.track);
+        var recorder;
+        try {
+          recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000, audioBitsPerSecond: 128000 });
+        } catch (e) {
+          // Một số trình duyệt không ghi được tiếng kèm hình với mime này → quay không tiếng
+          if (music) music.stop();
+          music = null;
+          stream = canvas.captureStream(30);
+          recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 });
+        }
+        var chunks = [];
+        recorder.ondataavailable = function (e) {
+          if (e.data && e.data.size) chunks.push(e.data);
+        };
+        recorder.onstop = function () {
+          if (music) music.stop();
+          videoDone(new Blob(chunks, { type: mime.split(";")[0] }), mime);
+        };
 
-        petals.forEach(function (p) {
-          p.y += p.v;
-          p.x += Math.sin((now + p.s * 50) / 600) * 0.8;
-          p.r += p.vr;
-          if (p.y > H + 40) {
-            p.y = -40;
-            p.x = Math.random() * W;
-          }
-          if (!p.img || !p.img.complete || !p.img.naturalWidth) return;
+        var start = performance.now();
+        var total = VIDEO_SECONDS * 1000;
+        if (music) music.start();
+        recorder.start();
+
+        (function frame(now) {
+          var t = Math.min(1, (now - start) / total);
+          var zoom = 1 + t * 0.05;
           ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate(p.r);
-          ctx.drawImage(p.img, -p.s / 2, -p.s / 2, p.s, p.s);
+          ctx.translate(VW / 2, VH / 2);
+          ctx.scale(zoom, zoom);
+          ctx.drawImage(card, -VW / 2, -VH / 2);
           ctx.restore();
-        });
 
-        videoBtn.textContent = "Đang quay... " + Math.round(t * 100) + "%";
-        if (t < 1) requestAnimationFrame(frame);
-        else recorder.stop();
-      })(start);
+          // Vệt sáng quét chéo qua phần tiêu đề
+          var sx = -300 * scale + (((now - start) % 2500) / 2500) * (VW + 600 * scale);
+          var g = ctx.createLinearGradient(sx - 120 * scale, 0, sx + 120 * scale, 0);
+          g.addColorStop(0, "rgba(255,255,255,0)");
+          g.addColorStop(0.5, "rgba(255,240,200,0.28)");
+          g.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = g;
+          ctx.fillRect(0, shine.y, VW, shine.h);
+
+          petals.forEach(function (p) {
+            p.y += p.v;
+            p.x += Math.sin((now + p.s * 50) / 600) * 0.8;
+            p.r += p.vr;
+            if (p.y > VH + 40) {
+              p.y = -40;
+              p.x = Math.random() * VW;
+            }
+            if (!p.img || !p.img.complete || !p.img.naturalWidth) return;
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.r);
+            ctx.drawImage(p.img, -p.s / 2, -p.s / 2, p.s, p.s);
+            ctx.restore();
+          });
+
+          videoBtn.textContent = "Đang quay... " + Math.round(t * 100) + "%";
+          if (t < 1) requestAnimationFrame(frame);
+          else recorder.stop();
+        })(start);
+      });
     }
 
     function roundRect(ctx, x, y, w, h, r) {

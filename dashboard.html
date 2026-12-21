@@ -74,6 +74,32 @@
       <section class="bd-card"><h3>Người nhận mở thiệp</h3><p class="bd-sub">Số lần mở link riêng</p><ul id="bd-recipients" class="bd-list"></ul></section>
     </div>
 
+    <section class="spread" aria-labelledby="spread-title">
+      <div class="spread-head">
+        <h2 id="spread-title">🌱 Lan truyền thiệp</h2>
+        <p class="spread-sub">Thiệp tạo trong khoảng thời gian đã chọn. Lượt mở không tính máy của người tạo (bấm xem trước).</p>
+      </div>
+      <div id="spread-kpis" class="summary-cards spread-kpis"></div>
+      <div class="spread-grid">
+        <section class="bd-card spread-top">
+          <h3>Thiệp được mở nhiều nhất</h3>
+          <p class="bd-sub">Xếp theo số người mở + số thiệp mới người nhận tạo tiếp</p>
+          <div class="table-wrap spread-table-wrap">
+            <table class="spread-table">
+              <thead><tr><th>Người gửi → Người nhận</th><th>Tạo lúc</th><th title="Số người khác nhau đã mở">Người mở</th><th>Lượt mở</th><th title="Người nhận tạo thiệp mới từ thiệp này">Thiệp con</th></tr></thead>
+              <tbody id="spread-top-body"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="bd-card"><h3>Người gửi nổi bật</h3><p class="bd-sub">Tổng lượt mở các thiệp của họ</p><ul id="spread-senders" class="bd-list"></ul></section>
+      </div>
+      <section class="bd-card spread-chains-card">
+        <h3>Chuỗi lan truyền dài nhất</h3>
+        <p class="bd-sub">Người nhận thiệp → tạo thiệp gửi tiếp người khác → …</p>
+        <ol id="spread-chains" class="spread-chains"></ol>
+      </section>
+    </section>
+
     <section class="wish-admin">
       <div class="wish-admin-head">
         <h2>📖 Sổ lưu bút <span id="wish-admin-count" class="wish-admin-count"></span></h2>

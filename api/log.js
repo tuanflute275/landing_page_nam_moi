@@ -1,9 +1,23 @@
 // Public endpoint: records a visit / personalized-link-open / feature
 // interaction event. No auth — anyone loading the site can log an event,
 // same as any client-side analytics beacon.
-const { insertLog } = require("./_db");
+const { insertLog, insertCard } = require("./_db");
+const { clientIp, rateLimit, sendTooMany } = require("./_ratelimit");
 
-const ALLOWED_TYPES = new Set(["visit", "personalize_open", "interaction"]);
+const ALLOWED_TYPES = new Set(["visit", "personalize_open", "interaction", "card"]);
+const CARD_ID_RE = /^[a-f0-9]{10}$/;
+const MAX_META_JSON = 1000;
+// Mỗi IP tối đa 120 sự kiện / 10 phút: người thật chơi hết các tính năng cũng chỉ vài chục
+const LOG_LIMIT = 120;
+const LOG_WINDOW_SEC = 600;
+// Tạo thiệp: tối đa 30 thiệp / giờ / IP
+const CARD_LIMIT = 30;
+const CARD_WINDOW_SEC = 3600;
+
+function cleanCardId(v) {
+  const s = String(v || "");
+  return CARD_ID_RE.test(s) ? s : null;
+}
 
 // Máy tự động (bot tìm kiếm, công cụ chụp ảnh / tạo link preview, trình duyệt không giao diện,
 // script) — không ghi log để số liệu chỉ đếm người thật. Không chặn chung chữ "Zalo"/"FB":
@@ -41,7 +55,46 @@ const handler = async (req, res) => {
       res.status(204).end();
       return;
     }
-    const ip = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket?.remoteAddress || "";
+    const ip = clientIp(req);
+
+    const limit = await rateLimit(`log:${ip}`, LOG_LIMIT, LOG_WINDOW_SEC);
+    if (!limit.ok) {
+      sendTooMany(res, limit);
+      return;
+    }
+
+    if (type === "card") {
+      const id = cleanCardId(body.card);
+      if (!id) {
+        res.status(400).json({ error: "Invalid card id" });
+        return;
+      }
+      const cardLimit = await rateLimit(`card:${ip}`, CARD_LIMIT, CARD_WINDOW_SEC);
+      if (!cardLimit.ok) {
+        sendTooMany(res, cardLimit);
+        return;
+      }
+      await insertCard({
+        id,
+        parent: cleanCardId(body.parent),
+        toName: body.to ? String(body.to).slice(0, 40) : null,
+        fromName: body.from ? String(body.from).slice(0, 40) : null,
+        rel: body.rel ? String(body.rel).slice(0, 20) : null,
+        ip,
+      });
+      res.status(204).end();
+      return;
+    }
+
+    let meta;
+    if (body.meta && typeof body.meta === "object" && !Array.isArray(body.meta)) {
+      const json = JSON.stringify(body.meta);
+      if (json.length > MAX_META_JSON) {
+        res.status(413).json({ error: "Meta too large" });
+        return;
+      }
+      meta = body.meta;
+    }
 
     await insertLog({
       type,
@@ -51,7 +104,8 @@ const handler = async (req, res) => {
       ip,
       userAgent: userAgent.slice(0, 300),
       referrer: body.referrer ? String(body.referrer).slice(0, 300) : null,
-      meta: body.meta && typeof body.meta === "object" ? body.meta : undefined,
+      meta,
+      card: cleanCardId(body.card),
     });
     res.status(204).end();
   } catch (err) {

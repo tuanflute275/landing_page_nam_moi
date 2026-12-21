@@ -1,4 +1,9 @@
 const { createSessionCookie, safeEqual } = require("../_auth");
+const { clientIp, rateLimit, sendTooMany } = require("../_ratelimit");
+
+// Chống dò mật khẩu: mỗi IP tối đa 10 lần đăng nhập / 15 phút
+const LOGIN_LIMIT = 10;
+const LOGIN_WINDOW_SEC = 900;
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") {
@@ -7,6 +12,12 @@ module.exports = async (req, res) => {
   }
 
   const { username, password } = req.body || {};
+
+  const limit = await rateLimit(`login:${clientIp(req)}`, LOGIN_LIMIT, LOGIN_WINDOW_SEC);
+  if (!limit.ok) {
+    sendTooMany(res, limit, "Đăng nhập sai quá nhiều lần, thử lại sau ít phút");
+    return;
+  }
 
   // Dev/UAT-only shortcut: password "0" logs in instantly when running
   // locally via `vercel dev` (VERCEL_ENV=development) OR when IS_UAT=true

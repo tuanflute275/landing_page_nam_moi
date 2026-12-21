@@ -214,6 +214,8 @@ document.addEventListener("DOMContentLoaded", function () {
     share_native: "Bấm Gửi ngay",
     card_download: "Tải ảnh thiệp",
     card_video: "Tải video thiệp",
+    card_share_image: "Gửi ảnh thiệp (điện thoại)",
+    card_share_video: "Gửi video thiệp (điện thoại)",
     reply_open: "Bấm Chúc lại",
     secret_open: "Mở lì xì bí mật",
     wishwall_open: "Mở sổ lưu bút",
@@ -246,6 +248,20 @@ document.addEventListener("DOMContentLoaded", function () {
     recipients: [
       { label: "Linh", count: 4 }, { label: "Mẹ", count: 3 }, { label: "Anh Tuấn", count: 2 }, { label: "Minh", count: 1 },
     ],
+    spread: {
+      kpi: { cards: 14, opened: 10, opens: 23, fromReceived: 5, senders: 8, openRate: 10 / 14, viral: 5 / 14, avgOpenMinutes: 47, longestChain: 4 },
+      top: [
+        { id: "a1", from: "Tuấn", to: "Linh", createdAt: "2027-02-05 15:02:11", opens: 6, openers: 4, children: 2 },
+        { id: "a2", from: "Linh", to: "Mẹ", createdAt: "2027-02-05 16:40:00", opens: 3, openers: 2, children: 1 },
+        { id: "a3", from: "", to: "Anh Tuấn", createdAt: "2027-02-05 17:12:45", opens: 2, openers: 2, children: 0 },
+        { id: "a4", from: "Mẹ", to: "Bà Ngoại", createdAt: "2027-02-05 19:20:03", opens: 1, openers: 1, children: 0 },
+      ],
+      senders: [{ label: "Tuấn", count: 9, cards: 3 }, { label: "Linh", count: 5, cards: 2 }, { label: "Mẹ", count: 1, cards: 1 }],
+      chains: [
+        [{ from: "Tuấn", to: "Linh" }, { from: "Linh", to: "Mẹ" }, { from: "Mẹ", to: "Bà Ngoại" }, { from: "Bà Ngoại", to: "Dì Hai" }],
+        [{ from: "Hùng", to: "Minh" }, { from: "Minh", to: "Lan" }],
+      ],
+    },
   };
 
   function statTile(value, labelText, hint) {
@@ -312,6 +328,122 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
+  // ---- Lan truyền thiệp ----
+  var spreadKpis = document.getElementById("spread-kpis");
+  var spreadTop = document.getElementById("spread-top-body");
+  var spreadChains = document.getElementById("spread-chains");
+
+  function pct(x) {
+    return Math.round((Number(x) || 0) * 100) + "%";
+  }
+
+  function nameEl(text, cls) {
+    var span = document.createElement("span");
+    span.className = cls || "";
+    if (text) span.textContent = text;
+    else {
+      span.textContent = "Ẩn danh";
+      span.classList.add("spread-anon");
+    }
+    return span;
+  }
+
+  function fmtMinutes(m) {
+    if (m == null) return "—";
+    if (m < 60) return m + " phút";
+    if (m < 1440) return Math.round(m / 60) + " giờ";
+    return Math.round(m / 1440) + " ngày";
+  }
+
+  function renderSpread(sp) {
+    sp = sp || { kpi: {}, top: [], senders: [], chains: [] };
+    var k = sp.kpi || {};
+    spreadKpis.textContent = "";
+    [
+      [k.cards, "Thiệp đã tạo", "Mỗi link thiệp có một mã riêng"],
+      [pct(k.openRate), "Tỉ lệ được mở", "Phần trăm thiệp có người khác mở ít nhất 1 lần"],
+      [k.opens, "Lượt mở thiệp", "Không tính máy người tạo"],
+      [k.fromReceived, "Thiệp tạo từ thiệp nhận", "Người nhận mở thiệp rồi tạo thiệp mới gửi tiếp"],
+      [(Number(k.viral) || 0).toFixed(2), "Hệ số lan truyền", "Trung bình mỗi thiệp sinh ra bao nhiêu thiệp mới. Trên 1 = lan theo cấp số nhân"],
+      [k.longestChain, "Chuỗi dài nhất", "Số đời thiệp nối tiếp nhau"],
+      [fmtMinutes(k.avgOpenMinutes), "Mở sau trung bình", "Từ lúc tạo thiệp đến lượt mở đầu tiên"],
+    ].forEach(function (t) {
+      var tile = statTile(0, t[1], t[2]);
+      tile.querySelector(".stat-value").textContent = typeof t[0] === "number" ? t[0].toLocaleString("vi-VN") : String(t[0] == null ? 0 : t[0]);
+      spreadKpis.appendChild(tile);
+    });
+
+    spreadTop.textContent = "";
+    if (!sp.top || !sp.top.length) {
+      var tr0 = document.createElement("tr");
+      var td0 = document.createElement("td");
+      td0.colSpan = 5;
+      td0.className = "empty-row";
+      td0.textContent = "Chưa có thiệp nào được tạo trong khoảng này.";
+      tr0.appendChild(td0);
+      spreadTop.appendChild(tr0);
+    } else {
+      sp.top.forEach(function (c) {
+        var tr = document.createElement("tr");
+        var tdPair = document.createElement("td");
+        var pair = document.createElement("span");
+        pair.className = "spread-pair";
+        pair.title = (c.from || "Ẩn danh") + " → " + (c.to || "");
+        pair.appendChild(nameEl(c.from));
+        var arrow = document.createElement("span");
+        arrow.className = "spread-arrow";
+        arrow.textContent = "→";
+        pair.appendChild(arrow);
+        pair.appendChild(nameEl(c.to));
+        tdPair.appendChild(pair);
+        tr.appendChild(tdPair);
+        var tdTime = document.createElement("td");
+        tdTime.textContent = fmtDate(c.createdAt);
+        tr.appendChild(tdTime);
+        [c.openers, c.opens, c.children].forEach(function (v) {
+          var td = document.createElement("td");
+          td.className = "num";
+          td.textContent = Number(v || 0).toLocaleString("vi-VN");
+          tr.appendChild(td);
+        });
+        spreadTop.appendChild(tr);
+      });
+    }
+
+    renderList("spread-senders", sp.senders, null, "Chưa có thiệp nào ghi tên người gửi.");
+
+    spreadChains.textContent = "";
+    if (!sp.chains || !sp.chains.length) {
+      var e = document.createElement("li");
+      e.className = "spread-empty";
+      e.textContent = "Chưa có thiệp nào được người nhận gửi tiếp.";
+      spreadChains.appendChild(e);
+    } else {
+      sp.chains.forEach(function (chain) {
+        var li = document.createElement("li");
+        var row = document.createElement("div");
+        row.className = "spread-chain";
+        // Chuỗi A→B, B→C, C→D hiện thành A → B → C → D
+        var names = [chain[0].from].concat(chain.map(function (c) { return c.to; }));
+        names.forEach(function (n, i) {
+          if (i) {
+            var a = document.createElement("span");
+            a.className = "spread-arrow";
+            a.textContent = "→";
+            row.appendChild(a);
+          }
+          row.appendChild(nameEl(n, "spread-node"));
+        });
+        var depth = document.createElement("span");
+        depth.className = "spread-depth";
+        depth.textContent = chain.length + " đời thiệp";
+        row.appendChild(depth);
+        li.appendChild(row);
+        spreadChains.appendChild(li);
+      });
+    }
+  }
+
   function renderStats(st) {
     myIpEl.textContent = st.myIp ? "(" + st.myIp + ")" : "";
     renderKpis(st.kpi || {});
@@ -320,6 +452,7 @@ document.addEventListener("DOMContentLoaded", function () {
     renderList("bd-devices", st.devices, null, "Chưa có lượt truy cập.");
     renderList("bd-sources", st.sources, null, "Chưa có lượt truy cập.");
     renderList("bd-recipients", st.recipients, null, "Chưa có ai mở link thiệp riêng.");
+    renderSpread(st.spread);
   }
 
   function loadStats() {

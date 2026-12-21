@@ -4992,3 +4992,38 @@ body.has-reply .secret-chip {
     animation: none;
   }
 }
+
+
+/* Chọn khổ thiệp / story 9:16 */
+#share-panel .card-formats {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#share-panel .card-format {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.8);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+#share-panel .card-format.active {
+  border-color: #ffd76a;
+  color: #ffd76a;
+  background: rgba(255, 215, 106, 0.12);
+}
+
+/* Khung xem trước đổi sang tỉ lệ dọc 9:16 khi chọn khổ story */
+#share-panel #card-preview.is-story {
+  width: 170px;
+  aspect-ratio: 1080 / 1920;
+}

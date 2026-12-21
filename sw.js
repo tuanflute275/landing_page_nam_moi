@@ -5,10 +5,10 @@
  * - CSS/JS/ảnh/nhạc: cache-first (đã cache thì dùng ngay, chưa có thì tải + lưu cho lần sau).
  * - /api/* và cross-origin (CDN): không can thiệp, luôn đi network thật.
  *
- * ⚠️ LƯU Ý: mỗi khi sửa CSS/JS trong PRECACHE_URLS, phải tăng CACHE_VERSION
- * ở dưới — nếu không, người đã từng mở trang sẽ tiếp tục thấy bản CSS/JS
- * CŨ (cache-first) dù server đã có bản mới, vì sw.js không đổi thì trình
- * duyệt không kích hoạt bản Service Worker mới.
+ * Bản deploy: scripts/build.js tự sinh lại PRECACHE_URLS (mọi CSS/JS trong assets) và
+ * CACHE_VERSION (mã băm nội dung toàn bộ assets) trong dist/sw.js → sửa file nào là trình
+ * duyệt nhận bản mới, không cần nhớ tăng số phiên bản bằng tay. Danh sách bên dưới chỉ
+ * dùng khi chạy trực tiếp từ mã nguồn (máy dev).
  */
 const CACHE_VERSION = "v16";
 const CACHE_NAME = "happy-new-year-" + CACHE_VERSION;
@@ -102,17 +102,24 @@ self.addEventListener("fetch", function (event) {
   var isHtml = req.mode === "navigate" || (req.headers.get("accept") || "").indexOf("text/html") !== -1;
 
   if (isHtml) {
+    // Mỗi link thiệp có query riêng (?to=...&c=...) → lưu cache theo đường dẫn thôi,
+    // nếu không cache sẽ phình thêm một bản HTML cho mỗi link thiệp từng mở.
+    var htmlKey = url.origin + url.pathname;
     event.respondWith(
       fetch(req)
         .then(function (res) {
-          var resClone = res.clone();
-          caches.open(CACHE_NAME).then(function (cache) {
-            cache.put(req, resClone);
-          });
+          if (res.ok && res.type === "basic") {
+            var resClone = res.clone();
+            caches.open(CACHE_NAME).then(function (cache) {
+              cache.put(htmlKey, resClone);
+            });
+          }
           return res;
         })
         .catch(function () {
-          return caches.match(req);
+          return caches.match(htmlKey).then(function (hit) {
+            return hit || caches.match("/index.html");
+          });
         })
     );
     return;

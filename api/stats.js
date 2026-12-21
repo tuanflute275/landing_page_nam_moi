@@ -1,7 +1,7 @@
 // Protected endpoint: detailed usage stats for the dashboard.
 // GET /api/stats?range=1|7|30&excludeMe=1  (range 1 = today in Vietnam time)
 const { verifySession } = require("./_auth");
-const { detailedStats } = require("./_db");
+const { detailedStats, spreadStats } = require("./_db");
 
 module.exports = async (req, res) => {
   if (req.method !== "GET") {
@@ -17,9 +17,12 @@ module.exports = async (req, res) => {
     const myIp = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket?.remoteAddress || "";
     const excludeMe = req.query.excludeMe === "1" && !!myIp;
     const host = String(req.headers.host || "").slice(0, 120);
-    const stats = await detailedStats({ rangeDays: range, excludeIp: excludeMe ? myIp : null, host });
+    const [stats, spread] = await Promise.all([
+      detailedStats({ rangeDays: range, excludeIp: excludeMe ? myIp : null, host }),
+      spreadStats({ rangeDays: range }),
+    ]);
     res.setHeader("Cache-Control", "no-store");
-    res.status(200).json({ ...stats, range, myIp, excludeMe });
+    res.status(200).json({ ...stats, spread, range, myIp, excludeMe });
   } catch (err) {
     console.error("stats error", err);
     res.status(500).json({ error: "Internal error" });

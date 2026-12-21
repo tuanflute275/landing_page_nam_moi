@@ -51,6 +51,36 @@ async function ensureSchema() {
     )
   `);
   await db.execute(`CREATE INDEX IF NOT EXISTS idx_wishes_ip_time ON wishes (ip, created_at)`);
+  // Bộ đếm giới hạn tần suất gọi API theo IP (xem _ratelimit.js)
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS rate_limits (
+      k TEXT PRIMARY KEY,
+      count INTEGER NOT NULL,
+      reset_at INTEGER NOT NULL
+    )
+  `);
+  // Thiệp đã tạo: mỗi link thiệp mang mã c=…; parent là thiệp mà người tạo vừa nhận được
+  // (người nhận bấm "Chúc lại" / tự tạo thiệp mới) → dựng được chuỗi lan truyền.
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS cards (
+      id TEXT PRIMARY KEY,
+      parent TEXT,
+      to_name TEXT,
+      from_name TEXT,
+      rel TEXT,
+      ip TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_cards_parent ON cards (parent)`);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_cards_time ON cards (created_at)`);
+  // Lượt mở thiệp có mã thiệp nằm trong cột card của logs (thêm cột cho DB cũ nếu chưa có)
+  try {
+    await db.execute(`ALTER TABLE logs ADD COLUMN card TEXT`);
+  } catch (err) {
+    if (!/duplicate column/i.test(String(err && err.message))) throw err;
+  }
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_logs_card ON logs (card)`);
   schemaReady = true;
 }
 
@@ -58,7 +88,7 @@ async function insertLog(entry) {
   await ensureSchema();
   const db = getClient();
   await db.execute({
-    sql: `INSERT INTO logs (type, event, name, path, ip, user_agent, referrer, meta) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO logs (type, event, name, path, ip, user_agent, referrer, meta, card) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       entry.type,
       entry.event || null,
@@ -68,8 +98,144 @@ async function insertLog(entry) {
       entry.userAgent || null,
       entry.referrer || null,
       entry.meta ? JSON.stringify(entry.meta) : null,
+      entry.card || null,
     ],
   });
+}
+
+// Ghi thiệp mới tạo. Bỏ qua nếu trùng mã (bấm "Tạo lại thiệp" giữ nguyên mã).
+async function insertCard({ id, parent, toName, fromName, rel, ip }) {
+  await ensureSchema();
+  const db = getClient();
+  await db.execute({
+    sql: `INSERT OR IGNORE INTO cards (id, parent, to_name, from_name, rel, ip) VALUES (?, ?, ?, ?, ?, ?)`,
+    args: [id, parent || null, toName || null, fromName || null, rel || null, ip || null],
+  });
+}
+
+// Số liệu lan truyền thiệp cho dashboard, trong rangeDays ngày gần nhất (1 = hôm nay giờ VN).
+// "Mở" chỉ tính lượt mở từ IP khác IP người tạo thiệp (bỏ lượt tự bấm xem trước).
+async function spreadStats({ rangeDays = 7 }) {
+  await ensureSchema();
+  const db = getClient();
+  const inRange = (col) =>
+    rangeDays === 1
+      ? { sql: `date(${col}, '+7 hours') = date('now', '+7 hours')`, args: [] }
+      : { sql: `${col} >= datetime('now', ?)`, args: [`-${rangeDays} days`] };
+  const cr = inRange("c.created_at");
+
+  // Lượt mở từng thiệp (không tính IP người tạo)
+  const opensCte = `
+    WITH opens AS (
+      SELECT l.card AS card, COUNT(*) AS opens, COUNT(DISTINCT l.ip) AS openers, MIN(l.created_at) AS first_open
+      FROM logs l JOIN cards c0 ON c0.id = l.card
+      WHERE l.type = 'personalize_open' AND l.card IS NOT NULL AND (c0.ip IS NULL OR l.ip IS NULL OR l.ip != c0.ip)
+      GROUP BY l.card
+    ),
+    kids AS (SELECT parent AS card, COUNT(*) AS children FROM cards WHERE parent IS NOT NULL GROUP BY parent)`;
+
+  const kpi = await db.execute({
+    sql: `${opensCte}
+      SELECT
+        COUNT(*) AS cards,
+        SUM(CASE WHEN o.opens > 0 THEN 1 ELSE 0 END) AS opened,
+        COALESCE(SUM(o.opens), 0) AS opens,
+        SUM(CASE WHEN c.parent IS NOT NULL THEN 1 ELSE 0 END) AS from_received,
+        COUNT(DISTINCT c.ip) AS senders,
+        AVG(CASE WHEN o.first_open IS NOT NULL THEN (julianday(o.first_open) - julianday(c.created_at)) * 1440 END) AS avg_open_min
+      FROM cards c LEFT JOIN opens o ON o.card = c.id
+      WHERE ${cr.sql}`,
+    args: cr.args,
+  });
+
+  const top = await db.execute({
+    sql: `${opensCte}
+      SELECT c.id, c.from_name, c.to_name, c.rel, c.created_at, c.parent,
+        COALESCE(o.opens, 0) AS opens, COALESCE(o.openers, 0) AS openers, COALESCE(k.children, 0) AS children
+      FROM cards c LEFT JOIN opens o ON o.card = c.id LEFT JOIN kids k ON k.card = c.id
+      WHERE ${cr.sql}
+      ORDER BY (COALESCE(o.openers, 0) + 2 * COALESCE(k.children, 0)) DESC, c.created_at DESC
+      LIMIT 15`,
+    args: cr.args,
+  });
+
+  const senders = await db.execute({
+    sql: `${opensCte}
+      SELECT c.from_name AS label, COUNT(*) AS cards, COALESCE(SUM(o.opens), 0) AS count
+      FROM cards c LEFT JOIN opens o ON o.card = c.id
+      WHERE ${cr.sql} AND c.from_name IS NOT NULL AND c.from_name != ''
+      GROUP BY c.from_name ORDER BY count DESC, cards DESC LIMIT 10`,
+    args: cr.args,
+  });
+
+  // Chuỗi dài nhất: từ các thiệp trong khoảng, lần ngược lên gốc rồi đếm số đời
+  const chains = await db.execute({
+    sql: `WITH RECURSIVE up(start, id, parent, depth) AS (
+        SELECT c.id, c.id, c.parent, 1 FROM cards c WHERE ${cr.sql}
+        UNION ALL
+        SELECT up.start, p.id, p.parent, up.depth + 1 FROM up JOIN cards p ON p.id = up.parent WHERE up.depth < 50
+      )
+      SELECT start, MAX(depth) AS depth FROM up GROUP BY start ORDER BY depth DESC LIMIT 5`,
+    args: cr.args,
+  });
+
+  // Dựng sẵn chuỗi (gốc → ngọn) cho các thiệp dài nhất để dashboard vẽ
+  const chainList = [];
+  for (const row of chains.rows) {
+    if (Number(row.depth) < 2) break;
+    const path = await db.execute({
+      sql: `WITH RECURSIVE up(id, parent, depth) AS (
+          SELECT id, parent, 0 FROM cards WHERE id = ?
+          UNION ALL
+          SELECT p.id, p.parent, up.depth + 1 FROM up JOIN cards p ON p.id = up.parent WHERE up.depth < 50
+        )
+        SELECT c.id, c.from_name, c.to_name FROM up JOIN cards c ON c.id = up.id ORDER BY up.depth DESC`,
+      args: [row.start],
+    });
+    chainList.push(path.rows.map((r) => ({ id: r.id, from: r.from_name, to: r.to_name })));
+  }
+
+  const k = kpi.rows[0] || {};
+  const num = (v) => Number(v || 0);
+  const cards = num(k.cards);
+  return {
+    kpi: {
+      cards,
+      opened: num(k.opened),
+      opens: num(k.opens),
+      fromReceived: num(k.from_received),
+      senders: num(k.senders),
+      openRate: cards ? num(k.opened) / cards : 0,
+      // Hệ số lan truyền: trung bình mỗi thiệp sinh ra bao nhiêu thiệp mới từ người nhận
+      viral: cards ? num(k.from_received) / cards : 0,
+      avgOpenMinutes: k.avg_open_min == null ? null : Math.round(Number(k.avg_open_min)),
+      longestChain: chainList.length ? chainList[0].length : cards ? 1 : 0,
+    },
+    top: top.rows.map((r) => ({
+      id: r.id,
+      from: r.from_name,
+      to: r.to_name,
+      rel: r.rel,
+      createdAt: r.created_at,
+      parent: r.parent,
+      opens: num(r.opens),
+      openers: num(r.openers),
+      children: num(r.children),
+    })),
+    senders: senders.rows.map((r) => ({ label: r.label, count: num(r.count), cards: num(r.cards) })),
+    chains: chainList,
+  };
+}
+
+// Xoá ảnh đại diện quá cũ (link thiệp Tết hết dùng sau mùa Tết) để DB không phình mãi
+async function pruneAvatars(days) {
+  await ensureSchema();
+  const db = getClient();
+  const result = await db.execute({
+    sql: `DELETE FROM avatars WHERE created_at < datetime('now', ?)`,
+    args: [`-${days} days`],
+  });
+  return result.rowsAffected;
 }
 
 async function queryLogs({ type, page = 1, pageSize = 50 }) {
@@ -313,6 +479,11 @@ async function insertWish({ name, message, ip }) {
 }
 
 module.exports = {
+  getClient,
+  ensureSchema,
+  insertCard,
+  spreadStats,
+  pruneAvatars,
   insertLog,
   queryLogs,
   queryAllLogs,

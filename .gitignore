@@ -40,3 +40,9 @@ build/
 # Local SQLite file (chỉ dùng khi dev local với @libsql/client file: mode)
 *.db
 *.db-*
+
+# Dữ liệu cục bộ của dev server / bộ test, kết quả Playwright
+.local-data/
+.test-data/
+test-results/
+playwright-report/

@@ -1,0 +1,4 @@
+DancingScript-Bold.ttf, Lora-SemiBold.ttf, Lora-SemiBoldItalic.ttf
+Nguồn: Google Fonts (https://fonts.google.com/specimen/Dancing+Script, https://fonts.google.com/specimen/Lora)
+Giấy phép: SIL Open Font License 1.1 — https://openfontlicense.org
+Dùng để vẽ chữ lên ảnh xem trước link thiệp (api/og.js).

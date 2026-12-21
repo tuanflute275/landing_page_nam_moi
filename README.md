@@ -29,6 +29,12 @@ Landing page chúc mừng năm mới (Tết Nguyên Đán) — HTML/CSS/JavaScri
 ### Backend nhẹ (Vercel Functions + Turso) — optional
 - **Ghi log & Dashboard** (`api/*.js` + `dashboard.html`) — ghi 3 loại: lượt truy cập, lượt mở link cá nhân hoá, tương tác tính năng. Lưu vào **Turso** (SQLite serverless, persistent). Dashboard xem log tại `/dashboard.html`, yêu cầu đăng nhập (cookie session ký HMAC-SHA256). Xem chi tiết ở mục [🔐 Ghi log & Dashboard](#-ghi-log--dashboard-turso-optional) dưới đây.
 
+### Link thiệp có ảnh xem trước riêng
+Link thiệp dạng `/thiep?to=Minh&from=Tuấn&c=<mã thiệp>` (`vercel.json` rewrite → `api/thiep.js`): trả về trang chính nhưng thay tiêu đề / mô tả / ảnh xem trước theo người nhận, nên dán vào Zalo / Messenger / Facebook sẽ hiện **ảnh có tên người nhận** (và avatar nếu có). Ảnh 1200×630 do `api/og.js` vẽ (`sharp` + `opentype.js`, font Dancing Script / Lora đóng gói trong `api/_og/`), CDN cache 30 ngày. Lời nhắn bí mật (`msg`) không bao giờ hiện trong ảnh / mô tả. Link cũ `/?to=` vẫn mở được bình thường.
+
+### Lan truyền thiệp (dashboard)
+Mỗi thiệp có mã `c` riêng; thiệp tạo từ trang thiệp vừa nhận (ví dụ bấm "Chúc lại") ghi thiệp cũ làm thiệp cha (bảng `cards`). Dashboard có mục **🌱 Lan truyền thiệp**: tỉ lệ thiệp được mở, hệ số lan truyền, chuỗi dài nhất, thời gian mở trung bình, bảng thiệp được mở nhiều nhất, người gửi nổi bật. Lượt mở từ máy người tạo thiệp (bấm xem trước) không được tính.
+
 ### SEO / Social sharing
 Đầy đủ Open Graph & Twitter Card meta tags trong `index.html`.
 
@@ -107,11 +113,33 @@ Mở `http://localhost:5500/index.html`.
 > ⚠️ Không mở trực tiếp bằng `file://` — một số trình duyệt chặn autoplay/canvas/Service Worker khi không chạy qua HTTP(S).
 > ⚠️ Server tĩnh (Live Server, `http.server`...) **không** chạy được thư mục `api/` — dashboard/log cần `vercel dev` hoặc deploy thật (xem mục Dashboard bên dưới). Trang chính (`index.html`, `firework.html`) vẫn hoạt động đầy đủ trên server tĩnh.
 
+### Cách 3: Dev server có cả API (khuyến nghị khi sửa thiệp / dashboard)
+```bash
+npm install
+npm run dev       # http://localhost:3000 — trang tĩnh + api/ + rewrite /thiep như trên Vercel
+```
+Không cần Turso: tự dùng SQLite cục bộ `.local-data/dev.db`. Đăng nhập dashboard lấy từ `.env` (`DASHBOARD_USER` / `DASHBOARD_PASS`), hoặc mật khẩu `0` (chế độ dev).
+
 ### Build production (minify + obfuscate + nén ảnh)
 ```bash
 npm install
 npm run build     # sinh ra dist/ (đã gitignore) — Vercel tự chạy lệnh này khi deploy
 ```
+Build tự sinh lại danh sách precache và `CACHE_VERSION` (mã băm nội dung) trong `dist/sw.js`, nên **không cần tăng phiên bản Service Worker bằng tay** nữa: sửa file nào thì người dùng cũ tự nhận bản mới.
+
+### Chạy test tự động (Playwright)
+Bấm đúp **`test.bat`** (tự `npm install` + tải Chromium lần đầu), hoặc:
+```bash
+npx playwright install chromium   # lần đầu
+npm test                          # toàn bộ ~1,5 phút
+npm test -- tests/api.spec.js     # một file;  --headed để xem trình duyệt chạy
+```
+Test chạy trên dev server với SQLite riêng `.test-data/` (xoá sạch mỗi lần), không đụng Turso thật. Gồm:
+- `api.spec.js` — ghi log, giới hạn tần suất, ảnh đại diện, đăng nhập, ảnh xem trước `/api/og`, trang `/thiep`.
+- `spread.spec.js` — luồng chính: tạo thiệp → người nhận mở → "Chúc lại" → dashboard thấy chuỗi lan truyền.
+- `card.spec.js` — thiệp ảnh khổ thiệp / story 9:16, quay video.
+- `timeline.spec.js` — giả lập đồng hồ: trước Tết, 23 tháng Chạp, Tất niên, giao thừa, Mùng 1–14, sau Tết chuyển sang 2028.
+- `build.spec.js` — chạy build, kiểm tra `dist/sw.js` và không lộ `api/`, `tests/` ra bản tĩnh.
 
 ## 🎨 Tuỳ biến nội dung
 
@@ -163,6 +191,8 @@ Mở `http://localhost:3000/dashboard.html`.
 
 ### 4. Bảo mật
 - `/api/log` không yêu cầu đăng nhập (đúng chủ đích — mọi khách xem trang tự động gọi để ghi lượt truy cập).
+- **Giới hạn tần suất theo IP** (bảng `rate_limits` trong Turso, đúng cả khi Vercel chạy nhiều instance — `api/_ratelimit.js`): `/api/log` 120 sự kiện / 10 phút, tạo thiệp 30 / giờ; `/api/avatar` 10 ảnh / giờ / IP và 1.500 ảnh / ngày toàn trang; đăng nhập dashboard 10 lần / 15 phút. Vượt → HTTP 429 + `Retry-After`. `meta` của log tối đa 1.000 ký tự.
+- Ảnh đại diện được giải mã và vẽ lại thành JPEG 200×200 trên server (chặn tệp giả ảnh, xoá EXIF/vị trí GPS); ảnh cũ hơn 120 ngày tự xoá.
 - `/api/logs` và `/dashboard.html` yêu cầu cookie session hợp lệ (HMAC-SHA256, hết hạn 8h, stateless — không lưu session ở DB).
 
 ## 🛠️ Công nghệ sử dụng

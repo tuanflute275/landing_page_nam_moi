@@ -1,4 +1,15 @@
 {
   "buildCommand": "npm run build",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/thiep",
+      "destination": "/api/thiep"
+    }
+  ],
+  "functions": {
+    "api/og.js": {
+      "includeFiles": "{api/_og/**,assets/img/bg.jpg,assets/img/den_long.png,assets/img/dragon.png}"
+    }
+  }
 }

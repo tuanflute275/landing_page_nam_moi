@@ -167,6 +167,10 @@
             <button type="button" class="card-theme" data-theme="pink" title="Hồng đào"><span class="swatch swatch-pink"></span>Hồng đào</button>
             <button type="button" class="card-theme" data-theme="night" title="Đêm giao thừa"><span class="swatch swatch-night"></span>Đêm giao thừa</button>
           </div>
+          <div class="card-formats" role="radiogroup" aria-label="Khổ thiệp">
+            <button type="button" class="card-format active" data-format="card" role="radio" aria-checked="true"><i class="fa-regular fa-image"></i> Khổ thiệp</button>
+            <button type="button" class="card-format" data-format="story" role="radio" aria-checked="false"><i class="fa-solid fa-mobile-screen"></i> Khổ story 9:16</button>
+          </div>
           <button type="button" id="share-native-btn" class="share-primary share-send"><i class="fa-solid fa-paper-plane"></i> Gửi ngay</button>
           <div class="share-link-box">
             <span id="share-link-text"></span>
@@ -174,7 +178,9 @@
           </div>
           <div class="share-secondary">
             <button type="button" id="card-download-btn"><i class="fa-solid fa-image"></i> Tải ảnh</button>
+            <button type="button" id="card-share-img-btn" class="hidden"><i class="fa-solid fa-share-nodes"></i> Gửi ảnh</button>
             <button type="button" id="card-video-btn"><i class="fa-solid fa-film"></i> Tải video</button>
+            <button type="button" id="card-share-video-btn" class="hidden"><i class="fa-solid fa-share-from-square"></i> Gửi video</button>
             <button type="button" id="share-qr-download-btn"><i class="fa-solid fa-qrcode"></i> Tải mã QR</button>
             <button type="button" id="share-preview-btn"><i class="fa-regular fa-eye"></i> Xem trước</button>
           </div>
@@ -321,7 +327,7 @@
   </script>
   <script src="assets/js/self.js"></script>
   <script src="assets/js/sfx.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/lunar-javascript/lunar.min.js"></script>
+  <script src="assets/js/vendor/lunar.min.js"></script>
   <script src="assets/js/count_down.js"></script>
   <script src="assets/js/xin-xam.js"></script>
   <script src="assets/js/minigame.js"></script>

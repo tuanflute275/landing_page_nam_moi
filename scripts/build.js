@@ -4,10 +4,13 @@
 // they're adapted from external demos and obfuscating them risks breaking
 // timing-sensitive animation code for no real benefit.
 const fs = require("fs");
+const crypto = require("crypto");
 const path = require("path");
 const JavaScriptObfuscator = require("javascript-obfuscator");
 const CleanCSS = require("clean-css");
 const sharp = require("sharp");
+// Không để libvips giữ file đang mở (trên Windows sẽ không ghi đè được ảnh vừa đọc)
+sharp.cache(false);
 
 const ROOT = path.resolve(__dirname, "..");
 const DIST = path.join(ROOT, "dist");
@@ -23,6 +26,14 @@ const SKIP_TOP_LEVEL = new Set([
   "package-lock.json",
   "README.md",
   "TODO.md",
+  "tests",
+  "playwright.config.js",
+  "test-results",
+  "playwright-report",
+  ".local-data",
+  ".test-data",
+  "build.bat",
+  "test.bat",
   // Serverless functions live at the project root — Vercel resolves /api
   // independently of `outputDirectory`, so it must NOT be duplicated into dist/.
   "api",
@@ -75,6 +86,9 @@ const OBFUSCATOR_OPTIONS = {
   stringArrayEncoding: ["base64"],
   stringArrayThreshold: 0.75,
   simplify: true,
+  // Cố định seed để cùng mã nguồn → cùng kết quả, mã băm cache của Service Worker
+  // chỉ đổi khi nội dung thật sự đổi (không phải mỗi lần build lại).
+  seed: 2027,
 };
 
 function copyRecursive(src, dest) {
@@ -185,7 +199,7 @@ async function convertImagesToWebp() {
     const src = path.join(imgDir, file);
     if (!fs.existsSync(src)) continue;
     const size = fs.statSync(src).size;
-    const buf = await sharp(src).webp({ quality: 82, alphaQuality: 90, effort: 6 }).toBuffer();
+    const buf = await sharp(fs.readFileSync(src)).webp({ quality: 82, alphaQuality: 90, effort: 6 }).toBuffer();
     if (buf.length >= size) continue; // WebP không nhỏ hơn thì giữ ảnh gốc
     const webpName = file.replace(/\.(png|jpe?g)$/i, ".webp");
     fs.writeFileSync(path.join(imgDir, webpName), buf);
@@ -207,6 +221,41 @@ async function convertImagesToWebp() {
     if (text !== original) fs.writeFileSync(file, text);
   }
   return `${renamed.length} image(s) -> WebP (${(before / 1024).toFixed(0)}KB -> ${(after / 1024).toFixed(0)}KB)`;
+}
+
+// dist/sw.js: sinh lại danh sách precache (mọi CSS/JS) và CACHE_VERSION = mã băm nội dung
+// toàn bộ trang + assets. Đổi bất kỳ file nào → phiên bản mới → người dùng cũ nhận bản mới.
+function stampServiceWorker() {
+  const swPath = path.join(DIST, "sw.js");
+  if (!fs.existsSync(swPath)) return "no sw.js";
+  const toUrl = (file) => "/" + path.relative(DIST, file).replace(/\\/g, "/");
+
+  const precache = ["/", "/index.html", "/firework.html", "/manifest.json"];
+  walk(path.join(DIST, "assets", "css"), (f) => f.endsWith(".css") && precache.push(toUrl(f)));
+  walk(path.join(DIST, "assets", "js"), (f) => f.endsWith(".js") && precache.push(toUrl(f)));
+  for (const icon of ["icon-192.png", "icon-512.png"]) {
+    if (fs.existsSync(path.join(DIST, "assets", "img", icon))) precache.push(`/assets/img/${icon}`);
+  }
+
+  const hash = crypto.createHash("sha256");
+  const hashed = [];
+  for (const f of ["index.html", "firework.html", "manifest.json"]) hashed.push(path.join(DIST, f));
+  walk(path.join(DIST, "assets"), (f) => hashed.push(f));
+  hashed.sort();
+  for (const f of hashed) {
+    if (!fs.existsSync(f)) continue;
+    hash.update(path.relative(DIST, f).replace(/\\/g, "/"));
+    hash.update(fs.readFileSync(f));
+  }
+  const version = "b-" + hash.digest("hex").slice(0, 12);
+
+  let sw = fs.readFileSync(swPath, "utf8");
+  const before = sw;
+  sw = sw.replace(/const CACHE_VERSION = "[^"]*";/, `const CACHE_VERSION = "${version}";`);
+  sw = sw.replace(/const PRECACHE_URLS = \[[\s\S]*?\];/, `const PRECACHE_URLS = ${JSON.stringify(precache, null, 2)};`);
+  if (sw === before || !sw.includes(version)) throw new Error("sw.js: không tìm thấy CACHE_VERSION / PRECACHE_URLS để thay");
+  fs.writeFileSync(swPath, sw);
+  return `${version}, ${precache.length} URL precache`;
 }
 
 async function main() {
@@ -265,6 +314,7 @@ async function main() {
     }
   }
 
+  console.log(`Service Worker: ${stampServiceWorker()}`);
   console.log(`Done: ${cssCount} CSS file(s) minified, ${jsCount} JS file(s) obfuscated, ${htmlCount} HTML file(s) had inline scripts obfuscated.`);
   console.log(
     `Images: ${imgChanged}/${imageFiles.length} file(s) recompressed` +

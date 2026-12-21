@@ -50,6 +50,12 @@ document.addEventListener("DOMContentLoaded", function () {
   var GEN_LABEL = genBtn.innerHTML;
   var current = null; // { name, link } của lần tạo gần nhất
 
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
   /* ---- Thông báo nhỏ trong panel ---- */
   var DEFAULT_TOAST_HTML = copyToast.innerHTML;
   var toastTimer = null;
@@ -69,15 +75,54 @@ document.addEventListener("DOMContentLoaded", function () {
     copyToast.innerHTML = DEFAULT_TOAST_HTML;
   }
 
+  /* ---- Mã thiệp: mỗi thiệp một mã c=…, kèm mã thiệp mình vừa nhận (nếu có) làm thiệp cha ---- */
+  var CARD_RE = /^[a-f0-9]{10}$/;
+  var receivedCard = new URLSearchParams(location.search).get("c");
+  if (!CARD_RE.test(receivedCard || "")) receivedCard = null;
+  var cardIds = {}; // cùng nội dung → giữ nguyên mã khi bấm "Tạo lại thiệp"
+
+  function newCardId() {
+    var bytes = new Uint8Array(5);
+    (window.crypto || window.msCrypto).getRandomValues(bytes);
+    return Array.prototype.map
+      .call(bytes, function (b) {
+        return ("0" + b.toString(16)).slice(-2);
+      })
+      .join("");
+  }
+
+  function cardIdFor(name, avatarId) {
+    var key = [name, fromInput.value.trim(), relSelect.value, msgInput.value.trim(), avatarId || ""].join("\u0001");
+    if (!cardIds[key]) {
+      cardIds[key] = newCardId();
+      if (window.trackCard) {
+        window.trackCard({
+          id: cardIds[key],
+          parent: receivedCard,
+          to: name,
+          from: fromInput.value.trim(),
+          rel: relSelect.value,
+        });
+      }
+    }
+    return cardIds[key];
+  }
+
   /* ---- Link ---- */
+  // Link dạng /thiep?... để Zalo / Messenger hiện ảnh xem trước có tên người nhận (api/thiep.js).
+  // Chỉ dùng khi trang nằm ở gốc tên miền (Vercel, npm run dev). Mở qua server tĩnh trong thư mục
+  // con (Live Server: /landing_page_nam_moi/index.html) thì không có /thiep → dùng link kiểu cũ ?to=.
+  var AT_ROOT = /^\/(index\.html|thiep)?$/.test(location.pathname);
   function buildLink(name, avatarId) {
-    var link = location.origin + location.pathname + "?to=" + encodeURIComponent(name);
+    var base = AT_ROOT ? location.origin + "/thiep" : location.origin + location.pathname;
+    var link = base + "?to=" + encodeURIComponent(name);
     var from = fromInput.value.trim();
     if (from) link += "&from=" + encodeURIComponent(from);
     if (relSelect.value && relSelect.value !== "friend") link += "&rel=" + encodeURIComponent(relSelect.value);
     var msg = msgInput.value.trim();
     if (msg) link += "&msg=" + encodeURIComponent(msg.slice(0, 150));
     if (avatarId) link += "&avatar=" + encodeURIComponent(avatarId);
+    link += "&c=" + cardIdFor(name, avatarId);
     return link;
   }
 
@@ -88,6 +133,18 @@ document.addEventListener("DOMContentLoaded", function () {
       body: JSON.stringify({ data: dataUrl }),
     })
       .then(function (res) {
+        if (res.status === 429) {
+          return res.json().then(
+            function (j) {
+              var err = new Error("rate limited");
+              err.userMessage = j && j.error;
+              throw err;
+            },
+            function () {
+              throw new Error("rate limited");
+            }
+          );
+        }
         if (!res.ok) throw new Error("upload failed");
         return res.json();
       })
@@ -240,10 +297,11 @@ document.addEventListener("DOMContentLoaded", function () {
       .then(function (avatarId) {
         showResult(name, avatarId);
       })
-      .catch(function () {
+      .catch(function (err) {
         showResult(name);
+        var why = err && err.userMessage ? escapeHtml(err.userMessage) + " — " : "Không tải được ảnh, ";
         showToast(
-          '<i class="fa-solid fa-triangle-exclamation" style="margin-right: 5px;"></i>Không tải được ảnh, đã tạo thiệp không kèm ảnh.',
+          '<i class="fa-solid fa-triangle-exclamation" style="margin-right: 5px;"></i>' + why + "đã tạo thiệp không kèm ảnh.",
           "warning",
           3500
         );

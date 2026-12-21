@@ -27,10 +27,25 @@
 
   post("visit");
 
-  var to = new URLSearchParams(location.search).get("to");
+  var params = new URLSearchParams(location.search);
+  var to = params.get("to");
+  var card = params.get("c");
   if (to) {
-    post("personalize_open", { name: to.slice(0, 60) });
+    var open = { name: to.slice(0, 60) };
+    if (card && /^[a-f0-9]{10}$/.test(card)) open.card = card;
+    post("personalize_open", open);
   }
+
+  // Ghi thiệp vừa tạo (mã thiệp, thiệp cha, tên) để dashboard dựng chuỗi lan truyền
+  window.trackCard = function (info) {
+    post("card", {
+      card: info.id,
+      parent: info.parent || null,
+      to: info.to || null,
+      from: info.from || null,
+      rel: info.rel || null,
+    });
+  };
 
   var EVENT_MAP = {
     "xin-xam-btn": "xin_xam_open",
@@ -45,6 +60,8 @@
     "secret-lixi-btn": "secret_open",
     "card-download-btn": "card_download",
     "card-video-btn": "card_video",
+    "card-share-img-btn": "card_share_image",
+    "card-share-video-btn": "card_share_video",
     "open-wish-wall": "wishwall_open",
     "open-sky-lantern": "lantern_open",
     "minigame-btn": "minigame_open",
