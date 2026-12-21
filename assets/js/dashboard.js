@@ -224,6 +224,8 @@ document.addEventListener("DOMContentLoaded", function () {
     xin_xam_draw: "Rút quẻ xăm",
     minigame_open: "Chơi đập lợn",
     banhchung_open: "Gói bánh chưng",
+    firework_open: "Xem pháo hoa (nút nổi)",
+    firework_open_menu: "Xem pháo hoa (menu Cài đặt)",
     shake_loc: "Lắc hái lộc",
     change_song: "Đổi nhạc",
     playlist_open: "Mở danh sách phát",

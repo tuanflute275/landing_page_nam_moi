@@ -66,6 +66,8 @@
     "open-sky-lantern": "lantern_open",
     "minigame-btn": "minigame_open",
     "banhchung-btn": "banhchung_open",
+    "firework-fab": "firework_open",
+    "open-firework-menu": "firework_open_menu",
     "open-playlist-panel": "playlist_open",
   };
 

@@ -5,8 +5,7 @@
   "use strict";
 
   // ---- Ripple Effect trên tất cả button ----
-  function createRipple(e) {
-    var btn = e.currentTarget;
+  function createRipple(e, btn) {
     var rect = btn.getBoundingClientRect();
     var size = Math.max(rect.width, rect.height);
     var x = e.clientX - rect.left - size / 2;
@@ -31,7 +30,7 @@
         var style = getComputedStyle(btn);
         if (style.position === "static") btn.style.position = "relative";
         if (style.overflow !== "hidden") btn.style.overflow = "hidden";
-        createRipple(e);
+        createRipple(e, btn);
       }
     });
   });

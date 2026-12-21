@@ -431,7 +431,63 @@
     obs.observe(splash, { attributes: true, attributeFilter: ["class"] });
   }
 
+  /* ---------- 11. Nút nổi "Xem bắn pháo hoa": tự hiện nhãn một lần sau khi mở thiệp ---------- */
+  function fireworkHint() {
+    var wrap = document.getElementById("firework-wrapper");
+    if (!wrap) return;
+    try {
+      if (sessionStorage.getItem("firework-hint")) return;
+    } catch (e) {}
+    onSplashClosed(function () {
+      setTimeout(function () {
+        wrap.classList.add("hint");
+        try {
+          sessionStorage.setItem("firework-hint", "1");
+        } catch (e) {}
+        setTimeout(function () {
+          wrap.classList.remove("hint");
+        }, 4500);
+      }, 2500);
+    });
+  }
+
+  /* ---------- 12. Bấm nút pháo hoa: nút bung sáng + bắn vài quả ngay trên trang rồi mở tab pháo hoa ---------- */
+  function fireworkFabBurst() {
+    var fab = document.getElementById("firework-fab");
+    if (!fab) return;
+    fab.addEventListener("click", function () {
+      // Không chặn link: tab pháo hoa vẫn mở ngay, hiệu ứng chạy ở trang chủ phía sau
+      fab.classList.remove("fab-pop");
+      void fab.offsetWidth;
+      fab.classList.add("fab-pop");
+      if (window.SFX) window.SFX.play("cracker");
+      if (window.isLiteMode || typeof launchShellFromConfig !== "function") return;
+      if (!reduceMotion) {
+        var flash = document.createElement("div");
+        flash.id = "firework-flash";
+        document.body.appendChild(flash);
+        setTimeout(function () {
+          flash.remove();
+        }, 1000);
+      }
+      // Loạt 7 quả rải khắp trời, nổ dồn dập như màn kết
+      var w = window.innerWidth;
+      var h = window.innerHeight;
+      var spots = [0.5, 0.25, 0.75, 0.38, 0.62, 0.15, 0.85];
+      spots.forEach(function (fx, i) {
+        setTimeout(function () {
+          try {
+            launchShellFromConfig({ x: w * fx, y: h * (0.18 + Math.random() * 0.17) });
+          } catch (e) {}
+          if (window.SFX && i % 2) window.SFX.play("cracker");
+        }, i * 180);
+      });
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
+    fireworkHint();
+    fireworkFabBurst();
     cameraIntro();
     sparkleTrail();
     setupAudio();

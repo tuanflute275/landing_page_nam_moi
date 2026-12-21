@@ -55,6 +55,7 @@ const OBFUSCATE_JS = new Set([
   "dashboard.js",
   "dashboard-chart.js",
   "extras.js",
+  "firework-fab.js",
   "micro.js",
   "minigame.js",
   "name-fireworks.js",

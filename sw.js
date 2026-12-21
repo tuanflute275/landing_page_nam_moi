@@ -37,6 +37,7 @@ const PRECACHE_URLS = [
   "/assets/js/parallax.js",
   "/assets/js/season.js",
   "/assets/js/extras.js",
+  "/assets/js/firework-fab.js",
   "/assets/js/wishwall.js",
   "/assets/js/name-fireworks.js",
   "/assets/js/shake.js",
